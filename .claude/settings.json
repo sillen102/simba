@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(git reset:*)",
+      "Edit(.claude/settings.json)",
+      "Edit(.claude/settings.local.json)"
+    ],
+    "ask": [
+      "Bash(git commit:*)",
+      "Bash(git merge:*)"
+    ],
+    "allow": [
+      "Bash(mise run test:*)",
+      "Bash(mise run lint:*)",
+      "Bash(mise run format:*)",
+      "Bash(go test:*)",
+      "Bash(go build:*)",
+      "Bash(go vet:*)",
+      "Bash(gofmt:*)",
+      "Bash(golangci-lint run:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git restore:*)",
+      "Bash(git rebase:*)",
+      "Bash(git stash:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git merge-base:*)",
+      "Bash(git add -N:*)",
+      "Bash(git restore --staged:*)"
+    ]
+  }
+}
