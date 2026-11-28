@@ -401,6 +401,52 @@ func getUser(...) {...}
 ```
 For details, see [swaggest/openapi-go](https://github.com/swaggest/openapi-go). You do not need or use Swagger tags within Simba.
 
+### Production Builds (Distroless / Scratch Images)
+
+By default Simba reads handler comments from your source files at startup, which requires the sources and the Go toolchain at runtime. For images without them (distroless, scratch), generate the documentation at build time with `simba-docgen`. It writes a `simba_docs_gen.go` file into each package containing handlers, which registers the documentation when the binary starts.
+
+Add the tool to your module (pinned in `go.mod`, same version as Simba):
+
+```sh
+go get -tool github.com/sillen102/simba/cmd/simba-docgen
+```
+
+Run it from your module root (defaults to `./...`):
+
+```sh
+go tool simba-docgen
+```
+
+Or add a `go:generate` directive and run `go generate ./...`:
+
+```go
+//go:generate go tool simba-docgen ./...
+```
+
+Commit the generated files and verify them in CI; `-check` exits with status 1 if any file is out of date:
+
+```sh
+go tool simba-docgen -check
+```
+
+Alternatively, run the generator in the build stage of a multi-stage Docker build:
+
+```dockerfile
+FROM golang:1.27 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go tool simba-docgen
+RUN CGO_ENABLED=0 go build -o /app ./cmd/server
+
+FROM gcr.io/distroless/static-debian12
+COPY --from=build /app /app
+ENTRYPOINT ["/app"]
+```
+
+Generated documentation takes precedence; handlers without it fall back to parsing source files when available.
+
 ---
 
 ## License

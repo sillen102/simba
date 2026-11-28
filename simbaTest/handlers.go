@@ -33,7 +33,6 @@ func (h *Receiver) NoTagsHandler(_ context.Context, req *models.Request[RequestB
 
 // TagsHandler A dummy function to test the OpenAPI generation with tags in the comment with receiver functions.
 // @ID testHandler
-// @Deprecated
 // @Tag Test
 // @Tag User
 // @Summary test handler
