@@ -2,13 +2,15 @@ package simba
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"mime"
 	"net/http"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/sillen102/simba/logging"
@@ -107,37 +109,32 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 	return nil
 }
 
-// readJson reads the JSON body and unmarshalls it into the model.
+// readJson reads the JSON body and unmarshalls it into the model using encoding/json/v2.
 func readJson(body io.ReadCloser, requestSettings *settings.Request, model any) error {
-	decoder := json.NewDecoder(body)
-	if !requestSettings.AllowUnknownFields {
-		decoder.DisallowUnknownFields()
-	}
-	err := decoder.Decode(&model)
+	err := json.UnmarshalRead(body, model, json.RejectUnknownMembers(!requestSettings.AllowUnknownFields))
 	if err != nil {
-
-		if unmarshalTypeError, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+		if timeParseError, ok := errors.AsType[*time.ParseError](err); ok {
 			return simbaErrors.NewSimbaError(
 				http.StatusUnprocessableEntity,
 				"invalid request body",
-				unmarshalTypeError,
-			).WithDetails("invalid type for field: " + unmarshalTypeError.Field + ", expected " + unmarshalTypeError.Type.String())
+				timeParseError,
+			).WithDetails("invalid time format: " + timeParseError.Value)
 		}
 
-		if jsonSyntaxError, ok := errors.AsType[*json.SyntaxError](err); ok {
+		if syntacticError, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
 			return simbaErrors.NewSimbaError(
 				http.StatusUnprocessableEntity,
 				"invalid request body",
-				jsonSyntaxError,
-			).WithDetails("invalid syntax at offset: " + strconv.Itoa(int(jsonSyntaxError.Offset)))
+				syntacticError,
+			).WithDetails("invalid syntax at offset: " + strconv.FormatInt(syntacticError.ByteOffset, 10))
 		}
 
-		if invalidUnmarshalError, ok := errors.AsType[*time.ParseError](err); ok {
+		if semanticError, ok := errors.AsType[*json.SemanticError](err); ok && isTypeMismatch(semanticError) {
 			return simbaErrors.NewSimbaError(
 				http.StatusUnprocessableEntity,
 				"invalid request body",
-				invalidUnmarshalError,
-			).WithDetails("invalid time format: " + invalidUnmarshalError.Value)
+				semanticError,
+			).WithDetails("invalid type for field: " + string(semanticError.JSONPointer) + ", expected " + semanticError.GoType.String())
 		}
 
 		// Default case for JSON decoding errors
@@ -148,6 +145,15 @@ func readJson(body io.ReadCloser, requestSettings *settings.Request, model any) 
 		).WithDetails("error decoding JSON")
 	}
 	return nil
+}
+
+// isTypeMismatch reports whether the semantic error is a JSON value that does not fit its Go type,
+// as opposed to e.g. an unknown object member.
+func isTypeMismatch(err *json.SemanticError) bool {
+	if err.GoType == nil || err.JSONKind == 0 {
+		return false
+	}
+	return err.Err == nil || !strings.Contains(err.Err.Error(), "unknown object member name")
 }
 
 // setDefaultsFromTags sets default vavalidation.lues for all zero-valued fields in a struct.
