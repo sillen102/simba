@@ -1,7 +1,8 @@
 version: 2
 
 # Dependabot PRs target main, so the CI workflow (tests, nilaway, golangci-lint) runs on each one.
-# The "chore" prefix keeps them out of the release trigger (only feat, fix and perf commits create a dev version).
+# Go module bumps use the "fix" prefix, so each merged bump creates a dev version (patch bump) and shows up in the
+# release notes. GitHub Actions bumps use "ci" and stay out of the release trigger, since they don't affect users.
 updates:
   - package-ecosystem: gomod
     directories:
@@ -14,7 +15,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
     commit-message:
-      prefix: chore
+      prefix: fix
       include: scope
     groups:
       go-dependencies:
