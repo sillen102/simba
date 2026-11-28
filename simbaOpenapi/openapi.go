@@ -13,45 +13,20 @@ import (
 	"reflect"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/iancoleman/strcase"
 	"github.com/swaggest/openapi-go"
 	"github.com/swaggest/openapi-go/openapi31"
 
-	simbaHttp "github.com/sillen102/simba/http"
+	"github.com/sillen102/simba/internal/docparse"
 	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 )
 
-// Tags for parsing comments.
-const (
-	idTag          = "@ID"
-	tagTag         = "@Tag"
-	summaryTag     = "@Summary"
-	descriptionTag = "@Description"
-	statusCodeTag  = "@StatusCode"
-	errorTag       = "@Error"
-	deprecatedTag  = "@Deprecated"
-)
-
 type OpenAPIGenerator struct {
 	fileCache *fileCache
-}
-
-type handlerInfo struct {
-	id          string   `exhaustruct:"optional"`
-	tags        []string `exhaustruct:"optional"`
-	summary     string   `exhaustruct:"optional"`
-	description string   `exhaustruct:"optional"`
-	statusCode  int      `exhaustruct:"optional"`
-	deprecated  bool     `exhaustruct:"optional"`
-	errors      []struct {
-		Code    int
-		Message string
-	} `exhaustruct:"optional"`
 }
 
 func NewOpenAPIGenerator() *OpenAPIGenerator {
@@ -94,11 +69,11 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 
 	info := g.getHandlerInfo(ctx, routeInfo.Handler)
 
-	operationContext.SetIsDeprecated(info.deprecated)
-	operationContext.SetID(info.id)
-	operationContext.SetTags(info.tags...)
-	operationContext.SetSummary(info.summary)
-	operationContext.SetDescription(info.description)
+	operationContext.SetIsDeprecated(info.Deprecated)
+	operationContext.SetID(info.ID)
+	operationContext.SetTags(info.Tags...)
+	operationContext.SetSummary(info.Summary)
+	operationContext.SetDescription(info.Description)
 
 	// Add request body if it exists
 	if routeInfo.ReqBody != nil {
@@ -113,17 +88,17 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 	}
 
 	// Get response status code
-	if info.statusCode == 0 {
+	if info.StatusCode == 0 {
 		if routeInfo.RespBody == (*models.NoBody)(nil) {
-			info.statusCode = http.StatusNoContent // Default for no response body
+			info.StatusCode = http.StatusNoContent // Default for no response body
 		} else {
-			info.statusCode = http.StatusOK // Default for response body
+			info.StatusCode = http.StatusOK // Default for response body
 		}
 	}
 
 	// Add response with the status code
 	operationContext.AddRespStructure(routeInfo.RespBody, func(cu *openapi.ContentUnit) {
-		cu.HTTPStatus = info.statusCode
+		cu.HTTPStatus = info.StatusCode
 		cu.ContentType = routeInfo.Produces
 	})
 
@@ -142,7 +117,7 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 	})
 
 	// Add custom error responses
-	for _, e := range info.errors {
+	for _, e := range info.Errors {
 		operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
 			cu.HTTPStatus = e.Code
 			cu.Description = e.Message
@@ -217,48 +192,49 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 }
 
 // getHandlerInfo extracts the handler information from the handler function.
-func (g *OpenAPIGenerator) getHandlerInfo(ctx context.Context, handler any) handlerInfo {
+// Documentation registered at build time (see RegisterHandlerDocs) takes
+// precedence; otherwise the handler's source is parsed if it is available.
+func (g *OpenAPIGenerator) getHandlerInfo(ctx context.Context, handler any) docparse.Info {
 	functionPointer := g.getFunctionPointer(handler)
 
 	// For struct-based handlers (like WebSocket), return minimal info
 	if functionPointer == 0 {
-		return handlerInfo{
-			id:      "handler",
-			tags:    []string{"Handlers"},
-			summary: "Handler",
+		return docparse.Info{
+			ID:      "handler",
+			Tags:    []string{"Handlers"},
+			Summary: "Handler",
 		}
 	}
 
 	runTimeFunc := g.getFuncRuntime(functionPointer)
 	functionFullName := g.getFunctionFullName(runTimeFunc)
-	functionPackagePath := g.extractPackagePath(functionFullName)
-	functionFile := g.getFunctionASTFile(ctx, functionPackagePath, functionFullName)
 	methodName := g.extractMethodNameWithoutReceiver(functionFullName)
-	functionComment := g.extractCommentForFunction(functionFile, methodName)
 
-	info := g.parseHandlerCommentTags(functionComment)
-
-	if info.id == "" {
-		info.id = strcase.ToKebab(methodName)
+	info, ok := lookupHandlerDocs(functionFullName)
+	if !ok {
+		info = g.getHandlerInfoFromSource(ctx, functionFullName, methodName)
 	}
 
-	if len(info.tags) == 0 {
-		info.tags = []string{strcase.ToCamel(g.getPackageName(functionFullName))}
+	if info.ID == "" {
+		info.ID = strcase.ToKebab(methodName)
 	}
 
-	if info.summary == "" {
-		info.summary = g.camelToSpaced(strcase.ToCamel(methodName))
+	if len(info.Tags) == 0 {
+		info.Tags = []string{strcase.ToCamel(g.getPackageName(functionFullName))}
 	}
 
-	if info.description == "" {
-		info.description = g.getCommentStrippedFromTags(functionComment, methodName)
-	}
-
-	if info.statusCode == 0 {
-		info.statusCode = g.findStatusInAST(functionFile, methodName)
+	if info.Summary == "" {
+		info.Summary = g.camelToSpaced(strcase.ToCamel(methodName))
 	}
 
 	return info
+}
+
+// getHandlerInfoFromSource parses the handler's source file to extract its documentation.
+func (g *OpenAPIGenerator) getHandlerInfoFromSource(ctx context.Context, functionFullName string, methodName string) docparse.Info {
+	functionPackagePath := g.extractPackagePath(functionFullName)
+	functionFile := g.getFunctionASTFile(ctx, functionPackagePath, functionFullName)
+	return docparse.FromFuncDecl(docparse.FindFuncDecl(functionFile, docparse.ReceiverFromRuntimeName(functionFullName), methodName))
 }
 
 // getFunctionPointer gets the function pointer for a handler.
@@ -416,157 +392,6 @@ func (g *OpenAPIGenerator) getSimpleMethodName(fullName string) string {
 	return fullName
 }
 
-// extractCommentForFunction extracts comment for a specific function.
-func (g *OpenAPIGenerator) extractCommentForFunction(node *ast.File, methodName string) string {
-	if node == nil {
-		return ""
-	}
-
-	var comment string
-
-	// Clean the method name to get just the base name
-	simpleName := g.getSimpleMethodName(methodName)
-
-	ast.Inspect(node, func(n ast.Node) bool {
-		if funcDecl, ok := n.(*ast.FuncDecl); ok {
-			if funcDecl.Name.Name == simpleName {
-				if funcDecl.Doc != nil {
-					comment = funcDecl.Doc.Text()
-					return false
-				}
-			}
-		}
-		return true
-	})
-
-	return strings.TrimSpace(comment)
-}
-
-// parseHandlerCommentTags parses the comment for a handler function and extracts information from comment tags.
-func (g *OpenAPIGenerator) parseHandlerCommentTags(comment string) handlerInfo {
-	lines := strings.Split(strings.TrimSpace(comment), "\n")
-
-	info := handlerInfo{
-		tags: make([]string, 0),
-		errors: make([]struct {
-			Code    int
-			Message string
-		}, 0),
-	}
-
-	var descLines []string
-	insideDesc := false
-
-	for _, line := range lines {
-		switch {
-		case strings.HasPrefix(line, idTag):
-			info.id = strings.TrimSpace(strings.TrimPrefix(line, idTag))
-		case strings.HasPrefix(line, tagTag):
-			tag := strings.TrimSpace(strings.TrimPrefix(line, tagTag))
-			info.tags = append(info.tags, tag)
-		case strings.HasPrefix(line, summaryTag):
-			info.summary = strings.TrimSpace(strings.TrimPrefix(line, summaryTag))
-		case strings.HasPrefix(line, descriptionTag):
-			insideDesc = true
-			text := strings.TrimSpace(strings.TrimPrefix(line, descriptionTag))
-			if text != "" {
-				descLines = append(descLines, text)
-			}
-		case strings.HasPrefix(line, statusCodeTag):
-			code, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, statusCodeTag)))
-			if err != nil {
-				continue
-			}
-			info.statusCode = code
-		case strings.HasPrefix(line, deprecatedTag):
-			info.deprecated = true
-		case strings.HasPrefix(line, errorTag):
-			insideDesc = false
-			errorLine := strings.TrimSpace(strings.TrimPrefix(line, errorTag))
-			// Then split on @Error
-			parts := strings.SplitN(errorLine, " ", 2)
-			if len(parts) >= 2 {
-				code, err := strconv.Atoi(parts[0])
-				if err != nil {
-					continue
-				}
-				info.errors = append(info.errors, struct {
-					Code    int
-					Message string
-				}{Code: code, Message: parts[1]})
-			}
-		case insideDesc:
-			descLines = append(descLines, line)
-		case strings.HasPrefix(line, "@"):
-			insideDesc = false
-		}
-	}
-
-	info.description = strings.Join(descLines, "\n")
-
-	return info
-}
-
-// findStatusInAST looks for status codes in the AST.
-func (g *OpenAPIGenerator) findStatusInAST(node *ast.File, methodName string) int {
-	if node == nil {
-		return 0
-	}
-
-	var status int
-
-	ast.Inspect(node, func(n ast.Node) bool {
-		funcDecl, ok := n.(*ast.FuncDecl)
-		if !ok || funcDecl.Name.Name != methodName {
-			return true
-		}
-
-		// We found the function, now look for return statements
-		ast.Inspect(funcDecl, func(n ast.Node) bool {
-			// Look for return statements
-			ret, ok := n.(*ast.ReturnStmt)
-			if !ok || len(ret.Results) == 0 {
-				return true
-			}
-
-			// Check if we're returning a response object
-			for _, result := range ret.Results {
-				// Try to find Status field in composite literals
-				if unary, ok := result.(*ast.UnaryExpr); ok {
-					if cl, ok := unary.X.(*ast.CompositeLit); ok {
-						for _, elt := range cl.Elts {
-							if kv, ok := elt.(*ast.KeyValueExpr); ok {
-								if ident, ok := kv.Key.(*ast.Ident); ok && ident.Name == "Status" {
-									if basicLit, ok := kv.Value.(*ast.BasicLit); ok && basicLit.Kind == token.INT {
-										if s, err := strconv.Atoi(basicLit.Value); err == nil {
-											status = s
-											return false
-										}
-									}
-
-									// Handle HTTP constant (e.g., http.StatusOK)
-									if selExpr, ok := kv.Value.(*ast.SelectorExpr); ok {
-										if pkgIdent, ok := selExpr.X.(*ast.Ident); ok && pkgIdent.Name == "http" {
-											if code, ok := simbaHttp.HTTPStatusMapping[selExpr.Sel.Name]; ok {
-												status = code
-												return false
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-			return true
-		})
-		return false // Stop searching after finding the function
-	})
-
-	return status
-}
-
 // getPackageName extracts the package name for a handler function given its full name.
 func (g *OpenAPIGenerator) getPackageName(fullName string) string {
 	// Split the full path into parts
@@ -582,26 +407,6 @@ func (g *OpenAPIGenerator) getPackageName(fullName string) string {
 		return pkgAndFunc[0]
 	}
 	return lastPart
-}
-
-// getCommentStrippedFromTags removes tags from a comment so that only the description remains.
-func (g *OpenAPIGenerator) getCommentStrippedFromTags(comment string, methodName string) string {
-	lines := strings.Split(strings.TrimSpace(comment), "\n")
-	result := ""
-
-	for _, line := range lines {
-		if strings.HasPrefix(line, "@") {
-			continue
-		}
-		result += line + "\n"
-	}
-
-	comment = strings.TrimSpace(result)
-	if strings.HasPrefix(comment, methodName) {
-		comment = strings.TrimSpace(strings.TrimPrefix(comment, methodName))
-	}
-
-	return comment
 }
 
 // camelToSpaced converts a camel case string to a spaced string.
