@@ -2,11 +2,12 @@
 set -euo pipefail
 
 if [ "${1:-}" = "" ]; then
-  echo "usage: $0 <version>"
+  echo "usage: $0 <version> [commit]"
   exit 1
 fi
 
 version="$1"
+commit="${2:-HEAD}"
 tags=(
   "models/v${version}"
   "telemetry/v${version}"
@@ -20,7 +21,7 @@ for tag in "${tags[@]}"; do
   fi
 
   if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
-    git tag "${tag}"
+    git tag "${tag}" "${commit}"
   fi
 
   git push origin "refs/tags/${tag}"
