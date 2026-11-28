@@ -214,7 +214,9 @@ func jsonPointerToField(pointer string) string {
 		}
 		seg = strings.ReplaceAll(strings.ReplaceAll(seg, "~1", "/"), "~0", "~")
 		if _, err := strconv.Atoi(seg); err == nil {
-			b.WriteString("[" + seg + "]")
+			b.WriteByte('[')
+			b.WriteString(seg)
+			b.WriteByte(']')
 			continue
 		}
 		if b.Len() > 0 {

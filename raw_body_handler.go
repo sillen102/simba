@@ -102,7 +102,7 @@ func AuthRawBodyHandler[Params, AuthModel, ResponseBody any](
 func (h AuthenticatedRawBodyHandlerFunc[Params, AuthModel, ResponseBody]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	authModel, err := auth.HandleAuthRequest[AuthModel](h.authHandler, r)
+	authModel, err := auth.HandleAuthRequest(h.authHandler, r)
 	if err != nil {
 		statusCode := http.StatusUnauthorized // Default status code for unauthorized access
 		if statusCoder, ok := err.(simbaErrors.StatusCodeProvider); ok {
