@@ -1,0 +1,183 @@
+name: CI
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('release {0} {1}', github.ref_name, inputs.version) || '' }}
+
+# Trunk-based flow on main. Three triggers:
+# - A pull request into main runs the tests and linters.
+# - A push to main runs the tests and linters, then tags the commit with a dev version (vX.Y.Z-dev.N) when it carries
+#   a feat, fix or perf commit since the last tag. The submodules (models, telemetry, websocket) get the same tag.
+# - The Release button (workflow_dispatch) promotes a dev version on main to the stable version vX.Y.Z (on the same
+#   commit) and creates the GitHub release. Run on a hotfix/* branch, it releases the next patch of the latest release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Dev version to release, e.g. v0.31.0-dev.3. Empty = latest on main. Ignored on hotfix/* branches.
+        required: false
+        type: string
+
+# Release runs share one group and never cancel, so a push cannot replace a pending release.
+concurrency:
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [simba, websocket, telemetry]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+
+      - name: Run tests for ${{ matrix.module }}
+        run: |
+          if [ "${{ matrix.module }}" = "simba" ]; then
+            go test -v ./...
+          else
+            cd ${{ matrix.module }}
+            go test -v ./...
+          fi
+
+      - name: Install nilaway
+        run: go install go.uber.org/nilaway/cmd/nilaway@latest
+
+      - name: Run nilaway for simba
+        if: ${{ matrix.module == 'simba' }}
+        run: nilaway -test=false ./...
+
+      - name: Run nilaway for ${{ matrix.module }}
+        if: ${{ matrix.module != 'simba' }}
+        run: |
+          cd ${{ matrix.module }}
+          nilaway -test=false ./...
+
+      - name: Run golangci-lint for simba
+        if: ${{ matrix.module == 'simba' }}
+        uses: golangci/golangci-lint-action@v9
+        with:
+          working-directory: ./
+
+      - name: Run golangci-lint for ${{ matrix.module }}
+        if: ${{ matrix.module != 'simba' }}
+        uses: golangci/golangci-lint-action@v9
+        with:
+          working-directory: ./${{ matrix.module }}
+
+  release:
+    needs: test-and-lint
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      STABLE: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+      RELEASE_VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install git-cliff
+        env:
+          GIT_CLIFF_VERSION: "2.8.0"
+        run: |
+          mkdir -p /tmp/gc
+          curl -sSfL "https://github.com/orhun/git-cliff/releases/download/v${GIT_CLIFF_VERSION}/git-cliff-${GIT_CLIFF_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar -xz -C /tmp/gc --strip-components=1
+          sudo install /tmp/gc/git-cliff /usr/local/bin/git-cliff
+
+      - name: Compute the version
+        id: plan
+        run: |
+          sha=$GITHUB_SHA
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # Only feat, fix and perf commits since the last tag (dev or stable) make a new dev version.
+            last=$(git describe --tags --abbrev=0 --match 'v*' --first-parent HEAD 2>/dev/null || true)
+            count=$(git log "${last:+$last..}HEAD" --format=%s \
+              | grep -cE '^(feat|fix|perf)(\([^)]+\))?!?:' || true)
+            if [ "${count:-0}" -eq 0 ]; then
+              echo "nothing to release since ${last:-the first commit}"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            x=$(git cliff --tag-pattern "$STABLE" --unreleased --bumped-version 2>/dev/null | tail -1 || true)
+            [[ $x =~ $STABLE ]] || { echo "cannot compute version: '$x'" >&2; exit 1; }
+            git rev-parse -q --verify "refs/tags/$x" >/dev/null && { echo "$x already released" >&2; exit 1; }
+            n=$(git tag -l "$x-dev.*" | wc -l)
+            version="$x-dev.$((n + 1))"
+            git rev-parse -q --verify "refs/tags/$version" >/dev/null && { echo "version already exists: $version" >&2; exit 1; }
+          elif [ "$GITHUB_REF_NAME" = main ]; then
+            if [ -z "$RELEASE_VERSION" ]; then
+              dev=$(git describe --tags --abbrev=0 --match 'v*-dev.*' --first-parent HEAD 2>/dev/null || true)
+              [ -n "$dev" ] || { echo "no dev version on main" >&2; exit 1; }
+            else
+              dev=$RELEASE_VERSION
+            fi
+            if ! [[ $dev =~ ^v[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]] || ! git rev-parse -q --verify "refs/tags/$dev" >/dev/null || ! git merge-base --is-ancestor "$dev" HEAD; then
+              echo "unknown dev version $dev" >&2
+              exit 1
+            fi
+            version=${dev%-dev.*}
+            sha=$(git rev-parse "$dev^{commit}")
+            # A re-run after a failed GitHub release finds the tag already on $sha and only finishes the release.
+            existing=$(git rev-parse -q --verify "refs/tags/$version^{commit}" || true)
+            [ -z "$existing" ] || [ "$existing" = "$sha" ] || { echo "$version already released" >&2; exit 1; }
+            # A stable tag the release commit lacks is a hotfix that was never merged back into main.
+            unmerged=$(git tag -l 'v*' --no-merged "$sha" | grep -E "$STABLE" | head -1 || true)
+            [ -z "$unmerged" ] || { echo "$unmerged is not merged into the release commit; merge its hotfix branch into main first" >&2; exit 1; }
+          elif [[ $GITHUB_REF_NAME == hotfix/* ]]; then
+            base=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' HEAD 2>/dev/null || true)
+            [ -n "$base" ] || { echo "no base version" >&2; exit 1; }
+            latest=$(git tag -l 'v*' --sort=-v:refname | grep -E "$STABLE" | head -1 || true)
+            [ "$base" = "$latest" ] || { echo "$GITHUB_REF_NAME is not based on the latest release $latest" >&2; exit 1; }
+            IFS=. read -r maj min pat <<<"${base#v}"
+            version="v$maj.$min.$((pat + 1))"
+            git rev-parse -q --verify "refs/tags/$version" >/dev/null && { echo "$version already released" >&2; exit 1; }
+          else
+            echo "release only from main or hotfix/*" >&2
+            exit 1
+          fi
+          echo "Version: $version at $sha"
+          {
+            echo "version=$version"
+            echo "sha=$sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create the git tags
+        if: steps.plan.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$(git rev-parse -q --verify "refs/tags/$VERSION^{commit}")" != "$SHA" ]; then
+            git tag -a "$VERSION" "$SHA" -m "Release $VERSION"
+            git push origin "refs/tags/$VERSION"
+          fi
+          bash .github/scripts/tag-go-submodules.sh "${VERSION#v}" "$SHA"
+
+      - name: Create the GitHub release
+        if: steps.plan.outputs.skip != 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          gh release view "$VERSION" >/dev/null 2>&1 && { echo "release $VERSION already exists"; exit 0; }
+          # The stable tag is on $SHA now, so the latest stable release is exactly this one.
+          git checkout -q "$SHA"
+          git cliff --tag-pattern "$STABLE" --latest --strip all > notes.md
+          gh release create "$VERSION" --title "$VERSION" --notes-file notes.md --verify-tag
