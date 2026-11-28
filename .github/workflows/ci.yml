@@ -135,8 +135,12 @@ jobs:
             # A re-run after a failed GitHub release finds the tag already on $sha and only finishes the release.
             existing=$(git rev-parse -q --verify "refs/tags/$version^{commit}" || true)
             [ -z "$existing" ] || [ "$existing" = "$sha" ] || { echo "$version already released" >&2; exit 1; }
-            # A stable tag the release commit lacks is a hotfix that was never merged back into main.
-            unmerged=$(git tag -l 'v*' --no-merged "$sha" | grep -E "$STABLE" | head -1 || true)
+            # A stable tag newer than the last release on main that the release commit lacks is a hotfix that was never
+            # merged back into main. Older unmerged tags come from the old dev/main branching and are ignored.
+            prev=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' --exclude "$version" "$sha" 2>/dev/null || echo v0.0.0)
+            unmerged=$(git tag -l 'v*' --no-merged "$sha" | grep -E "$STABLE" \
+              | while read -r t; do [ "$(printf '%s\n' "$prev" "$t" | sort -V | tail -1)" = "$t" ] && echo "$t"; done \
+              | head -1 || true)
             [ -z "$unmerged" ] || { echo "$unmerged is not merged into the release commit; merge its hotfix branch into main first" >&2; exit 1; }
           elif [[ $GITHUB_REF_NAME == hotfix/* ]]; then
             base=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' HEAD 2>/dev/null || true)
