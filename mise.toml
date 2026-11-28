@@ -1,7 +1,7 @@
-experimental_monorepo_root = true
+monorepo_root = true
 
 [tools]
-go = "1.26"
+go = "latest"
 golangci-lint = "2"
 gotestsum = "1"
 "go:go.uber.org/nilaway/cmd/nilaway" = "latest"

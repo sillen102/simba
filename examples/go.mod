@@ -1,6 +1,6 @@
 module examples
 
-go 1.26
+go 1.27
 
 replace github.com/sillen102/simba => ../
 
