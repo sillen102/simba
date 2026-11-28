@@ -86,9 +86,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      # The tags are pushed with RELEASE_TOKEN: GitHub refuses a GITHUB_TOKEN push of a tag whose commit has different
+      # workflow files than main (e.g. releasing an older dev tag after ci.yml changed), and GITHUB_TOKEN cannot get the
+      # workflows permission. RELEASE_TOKEN is a fine-grained PAT on this repo with Contents and Workflows read/write.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
       - name: Install git-cliff
         env:
