@@ -8,7 +8,7 @@ All error responses are now RFC 9457 problem details served as `application/prob
 
 **Removed members:** `error`, `path`, `method`, `requestId`, `errorCode`, `message`, `details`.
 
-**New members:** `type` (always `about:blank`), `title`, `detail`, `reason`, `traceId` (optional), `errors` (optional `[]FieldError` with `field` and `detail`). `status` and `timestamp` are kept. `instance` is not sent.
+**New members:** `type` (`about:blank` by default, configurable per reason, see below), `title`, `detail`, `reason`, `traceId` (optional), `errors` (optional `[]FieldError` with `field` and `detail`). `status` and `timestamp` are kept. `instance` is not sent.
 
 **New media type:** `application/problem+json` (previously `application/json`) for every error response, including the OpenAPI documentation. The schema component keeps its name, `SimbaErrorsErrorResponse`; `FieldError` is a new component.
 
@@ -35,3 +35,4 @@ No other status changes.
 - `(*SimbaError).WithReason`.
 - `simbaErrors.Reason*` constants, `simbaErrors.DefaultDetail` and `simbaErrors.ProblemContentType`.
 - `validation.ValidationErrors`.
+- `simbaErrors.SetProblemTypeBase`, `settings.WithProblemTypeBase` and the `SIMBA_REQUEST_PROBLEM_TYPE_BASE` environment variable to send a per-reason problem type URI in `type` (the reason is appended to the base). The default stays `about:blank`.

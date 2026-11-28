@@ -16,6 +16,7 @@ import (
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
 	"github.com/sillen102/simba/models"
+	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest"
 	"github.com/sillen102/simba/simbaTest/assert"
@@ -353,4 +354,50 @@ func TestProblemDetails_EmbeddedParamValidation(t *testing.T) {
 	assert.Equal(t, 2, len(typed.Errors))
 	fields := []string{typed.Errors[0].Field, typed.Errors[1].Field}
 	assert.ContainsOnlyInAnyOrder(t, []string{"page", "size"}, fields)
+}
+
+func TestProblemTypeBase_Router(t *testing.T) {
+	// Not parallel: mutates package state; restored in Cleanup.
+	simbaErrors.SetProblemTypeBase("https://example.com/problems/")
+	t.Cleanup(func() { simbaErrors.SetProblemTypeBase("") })
+
+	app := simba.New()
+	app.Router.GET("/only-get", simba.JsonHandler(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
+		return &models.Response[models.NoBody]{}, nil
+	}))
+
+	t.Run("404", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		app.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/nope", nil))
+		var got simbaErrors.ErrorResponse
+		assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.Equal(t, "https://example.com/problems/NotFound", got.Type)
+	})
+
+	t.Run("405", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		app.Router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/only-get", nil))
+		var got simbaErrors.ErrorResponse
+		assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.Equal(t, "https://example.com/problems/MethodNotAllowed", got.Type)
+	})
+}
+
+func TestProblemTypeBase_FromEnvironment(t *testing.T) {
+	// Not parallel: mutates package state; restored in Cleanup.
+	t.Cleanup(func() { simbaErrors.SetProblemTypeBase("") })
+
+	env := func(key string) string {
+		if key == "SIMBA_REQUEST_PROBLEM_TYPE_BASE" {
+			return "https://example.com/problems/"
+		}
+		return ""
+	}
+	app := simba.New(settings.WithEnvGetter(env))
+
+	w := httptest.NewRecorder()
+	app.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/nope", nil))
+	var got simbaErrors.ErrorResponse
+	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+	assert.Equal(t, "https://example.com/problems/NotFound", got.Type)
 }

@@ -437,3 +437,79 @@ func TestPredefinedErrors(t *testing.T) {
 		assert.Equal(t, tt.reason, got.Reason)
 	}
 }
+
+func TestProblemTypeBase(t *testing.T) {
+	const base = "https://example.com/problems/"
+
+	setBase := func(t *testing.T, value string) {
+		t.Helper()
+		simbaErrors.SetProblemTypeBase(value)
+		t.Cleanup(func() { simbaErrors.SetProblemTypeBase("") })
+	}
+
+	// Not parallel: mutates package state.
+	t.Run("unset yields about:blank", func(t *testing.T) {
+		simbaErrors.SetProblemTypeBase("")
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		assert.Equal(t, "about:blank", simbaErrors.NewErrorResponse(req, http.StatusBadRequest, "Validation", "x").Type)
+
+		w := httptest.NewRecorder()
+		simbaErrors.WriteError(w, req, simbaErrors.NewSimbaError(http.StatusBadRequest, "x", nil).WithReason("Validation"))
+		var got simbaErrors.ErrorResponse
+		assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.Equal(t, "about:blank", got.Type)
+	})
+
+	t.Run("set yields base plus reason", func(t *testing.T) {
+		setBase(t, base)
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+
+		assert.Equal(t, base+"Validation", simbaErrors.NewErrorResponse(req, http.StatusBadRequest, "Validation", "x").Type)
+
+		w := httptest.NewRecorder()
+		simbaErrors.WriteError(w, req, simbaErrors.NewSimbaError(http.StatusBadRequest, "x", nil).WithReason("Validation"))
+		var got simbaErrors.ErrorResponse
+		assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.Equal(t, base+"Validation", got.Type)
+		assert.Equal(t, "Validation", got.Reason)
+		assert.Equal(t, "Bad Request", got.Title)
+	})
+
+	t.Run("reason with dash and digits carried through", func(t *testing.T) {
+		setBase(t, base)
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		assert.Equal(t, base+"2-40003", simbaErrors.NewErrorResponse(req, http.StatusBadRequest, "2-40003", "x").Type)
+	})
+
+	t.Run("reason is path-escaped", func(t *testing.T) {
+		setBase(t, base)
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		assert.Equal(t, base+"user%20not%20found", simbaErrors.NewErrorResponse(req, http.StatusNotFound, "user not found", "x").Type)
+		assert.Equal(t, base+"a%2Fb%3Fc", simbaErrors.NewErrorResponse(req, http.StatusNotFound, "a/b?c", "x").Type)
+	})
+
+	t.Run("base is used as given, reason appended exactly", func(t *testing.T) {
+		setBase(t, "https://example.com/problems")
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		assert.Equal(t, "https://example.com/problemsNotFound", simbaErrors.NewErrorResponse(req, http.StatusNotFound, "NotFound", "x").Type)
+	})
+
+	t.Run("URN base", func(t *testing.T) {
+		setBase(t, "urn:example:problem:")
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		assert.Equal(t, "urn:example:problem:NotFound", simbaErrors.NewErrorResponse(req, http.StatusNotFound, "NotFound", "x").Type)
+	})
+
+	t.Run("empty reason yields about:blank", func(t *testing.T) {
+		setBase(t, base)
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		assert.Equal(t, "about:blank", simbaErrors.NewErrorResponse(req, http.StatusBadRequest, "", "x").Type)
+	})
+
+	t.Run("reset to empty restores about:blank", func(t *testing.T) {
+		setBase(t, base)
+		simbaErrors.SetProblemTypeBase("")
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		assert.Equal(t, "about:blank", simbaErrors.NewErrorResponse(req, http.StatusBadRequest, "Validation", "x").Type)
+	})
+}

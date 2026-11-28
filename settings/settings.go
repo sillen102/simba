@@ -62,6 +62,11 @@ type Request struct {
 
 	// TraceIDMode determines how the Trace ID will be handled
 	TraceIDMode models.TraceIDMode `yaml:"trace-id-mode" env:"SIMBA_TRACE_ID_MODE" default:"AcceptFromHeader"`
+
+	// ProblemTypeBase is the base of the RFC 9457 `type` member of error responses; the reason is appended to it.
+	// Empty (the default) writes about:blank. It is applied process-wide when the application is created.
+	// The base must end in the separator the URI needs (for example "/" or ":"); see simbaErrors.SetProblemTypeBase.
+	ProblemTypeBase string `yaml:"problem-type-base" env:"SIMBA_REQUEST_PROBLEM_TYPE_BASE" default:""`
 }
 
 func DefaultRequestSettings() Request {
@@ -69,6 +74,7 @@ func DefaultRequestSettings() Request {
 		AllowUnknownFields: true,
 		LogRequestBody:     false,
 		TraceIDMode:        models.AcceptFromHeader,
+		ProblemTypeBase:    "",
 	}
 }
 
@@ -182,6 +188,14 @@ func WithServerHost(host string) Option {
 func WithAllowUnknownFields(allow bool) Option {
 	return func(s *Simba) {
 		s.AllowUnknownFields = allow
+	}
+}
+
+// WithProblemTypeBase sets the base of the RFC 9457 `type` member of error responses.
+// The base must end in the separator the URI needs (for example "/" or ":"); see simbaErrors.SetProblemTypeBase.
+func WithProblemTypeBase(base string) Option {
+	return func(s *Simba) {
+		s.ProblemTypeBase = base
 	}
 }
 
