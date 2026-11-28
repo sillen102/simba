@@ -13,7 +13,7 @@ import (
 type Simba struct {
 
 	// Application settings
-	Application `yaml:"application" exhaustruct:"optional"`
+	Application `yaml:"application"` //exhaustruct:optional
 
 	// Server settings
 	Server `yaml:"server"`
@@ -25,7 +25,7 @@ type Simba struct {
 	Docs `yaml:"docs"`
 
 	// Telemetry settings
-	Telemetry `yaml:"telemetry" exhaustruct:"optional"`
+	Telemetry `yaml:"telemetry"` //exhaustruct:optional
 
 	// Logger settings
 	Logger *slog.Logger `yaml:"-" env:"-"`

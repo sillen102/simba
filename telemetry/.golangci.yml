@@ -6,7 +6,7 @@ linters:
   enable:
     - bodyclose
     - exhaustive
-    - exhaustruct
+    - exhaustruct_v5
     - errcheck
     - errorlint
     - gocritic
@@ -20,8 +20,9 @@ linters:
   settings:
     exhaustive:
       default-signifies-exhaustive: true
-    exhaustruct:
-      include:
+    exhaustruct_v5:
+      explicit-mode: true
+      enforce-patterns:
         - 'github.com/sillen102/simba/telemetry/.*'
     govet:
       enable:

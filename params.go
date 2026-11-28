@@ -40,7 +40,7 @@ func ParseAndValidateParams[Params any](r *http.Request) (Params, error) {
 		// Handle embedded structs
 		if field.Anonymous && field.Type.Kind() == reflect.Struct {
 			embeddedInstance := fieldValue.Addr().Interface()
-			if err := parseEmbeddedParams(r, embeddedInstance); err != nil {
+			if err := parseEmbeddedParams(r, embeddedInstance, &validationErrors); err != nil {
 				return instance, err
 			}
 			continue
@@ -60,7 +60,7 @@ func ParseAndValidateParams[Params any](r *http.Request) (Params, error) {
 					http.StatusInternalServerError,
 					"invalid default values",
 					err,
-				).WithDetails(err.Error())
+				)
 			}
 			continue
 		}
@@ -81,14 +81,14 @@ func ParseAndValidateParams[Params any](r *http.Request) (Params, error) {
 			http.StatusBadRequest,
 			"request validation failed",
 			nil,
-		).WithDetails(validationErrors)
+		).WithReason(simbaErrors.ReasonValidation).WithDetails(validationErrors)
 	}
 
 	return instance, nil
 }
 
 // parseEmbeddedParams processes embedded struct fields recursively.
-func parseEmbeddedParams(r *http.Request, embeddedInstance any) error {
+func parseEmbeddedParams(r *http.Request, embeddedInstance any, validationErrors *[]validation.ValidationError) error {
 	t := reflect.TypeOf(embeddedInstance).Elem()
 	v := reflect.ValueOf(embeddedInstance).Elem()
 
@@ -98,7 +98,7 @@ func parseEmbeddedParams(r *http.Request, embeddedInstance any) error {
 
 		// Handle nested embedded structs
 		if field.Anonymous && field.Type.Kind() == reflect.Struct {
-			if err := parseEmbeddedParams(r, fieldValue.Addr().Interface()); err != nil {
+			if err := parseEmbeddedParams(r, fieldValue.Addr().Interface(), validationErrors); err != nil {
 				return err
 			}
 			continue
@@ -117,13 +117,13 @@ func parseEmbeddedParams(r *http.Request, embeddedInstance any) error {
 					http.StatusInternalServerError,
 					"invalid default values",
 					err,
-				).WithDetails(err.Error())
+				)
 			}
 			continue
 		}
 
-		if err := setFieldValue(fieldValue, values, field); err != nil {
-			return err
+		if validationErr := setFieldValue(fieldValue, values, field); validationErr != nil {
+			*validationErrors = append(*validationErrors, *validationErr)
 		}
 	}
 

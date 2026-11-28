@@ -6,6 +6,7 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
+	"github.com/sillen102/simba/logging"
 	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/simbaErrors"
@@ -43,7 +44,7 @@ func WithMiddleware(middleware ...Middleware) HandlerOption {
 // CallbackHandlerFunc handles WebSocket connections with callbacks.
 type CallbackHandlerFunc[Params any] struct {
 	callbacks  Callbacks[Params]
-	middleware []Middleware `exhaustruct:"optional"`
+	middleware []Middleware //exhaustruct:optional
 }
 
 func (h *CallbackHandlerFunc[Params]) setMiddleware(middleware []Middleware) {
@@ -111,11 +112,8 @@ func (h *CallbackHandlerFunc[Params]) ServeHTTP(w http.ResponseWriter, r *http.R
 		OnPongReceived:       nil,
 	})
 	if err != nil {
-		simbaErrors.WriteError(w, r, simbaErrors.NewSimbaError(
-			http.StatusBadRequest,
-			"failed to upgrade connection",
-			err,
-		))
+		// websocket.Accept has already written the error response; writing another would append to it.
+		logging.From(r.Context()).Warn("failed to upgrade connection", "error", err)
 		return
 	}
 
@@ -250,7 +248,7 @@ func (h *CallbackHandlerFunc[Params]) GetAuthHandler() any {
 type AuthCallbackHandlerFunc[Params, AuthModel any] struct {
 	callbacks   AuthCallbacks[Params, AuthModel]
 	authHandler auth.Handler[AuthModel]
-	middleware  []Middleware `exhaustruct:"optional"`
+	middleware  []Middleware //exhaustruct:optional
 }
 
 func (h *AuthCallbackHandlerFunc[Params, AuthModel]) setMiddleware(middleware []Middleware) {
@@ -341,11 +339,8 @@ func (h *AuthCallbackHandlerFunc[Params, AuthModel]) ServeHTTP(w http.ResponseWr
 		OnPongReceived:       nil,
 	})
 	if err != nil {
-		simbaErrors.WriteError(w, r, simbaErrors.NewSimbaError(
-			http.StatusBadRequest,
-			"failed to upgrade connection",
-			err,
-		))
+		// websocket.Accept has already written the error response; writing another would append to it.
+		logging.From(r.Context()).Warn("failed to upgrade connection", "error", err)
 		return
 	}
 

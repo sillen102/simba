@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +17,6 @@ import (
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest"
 	"github.com/sillen102/simba/simbaTest/assert"
-	"github.com/sillen102/simba/validation"
 )
 
 type TestAllParamTypes struct {
@@ -245,14 +243,8 @@ func TestUUIDParameters(t *testing.T) {
 			assert.NoError(t, err)
 
 			assert.Equal(t, http.StatusBadRequest, errorResponse.Status)
-			assert.Equal(t, "Bad Request", errorResponse.Error)
-			expectedPath := tt.path
-			if idx := strings.Index(expectedPath, "?"); idx != -1 {
-				expectedPath = expectedPath[:idx]
-			}
-			assert.Equal(t, expectedPath, errorResponse.Path)
-			assert.Equal(t, http.MethodGet, errorResponse.Method)
-			assert.Equal(t, "request validation failed", errorResponse.Message)
+			assert.Equal(t, "Bad Request", errorResponse.Title)
+			assert.Equal(t, "request validation failed", errorResponse.Detail)
 		})
 	}
 }
@@ -277,17 +269,15 @@ func TestFloatParameters(t *testing.T) {
 	app.Router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+	assert.Equal(t, "application/problem+json", w.Header().Get("Content-Type"))
 
 	var errorResponse simbaErrors.ErrorResponse
 	err := json.NewDecoder(w.Body).Decode(&errorResponse)
 	assert.NoError(t, err)
 
 	assert.Equal(t, http.StatusBadRequest, errorResponse.Status)
-	assert.Equal(t, "Bad Request", errorResponse.Error)
-	assert.Equal(t, "/test/1", errorResponse.Path)
-	assert.Equal(t, http.MethodGet, errorResponse.Method)
-	assert.Equal(t, "request validation failed", errorResponse.Message)
+	assert.Equal(t, "Bad Request", errorResponse.Title)
+	assert.Equal(t, "request validation failed", errorResponse.Detail)
 }
 
 func TestInvalidParameterTypes(t *testing.T) {
@@ -359,21 +349,15 @@ func TestInvalidParameterTypes(t *testing.T) {
 			app.Router.ServeHTTP(w, req)
 
 			assert.Equal(t, http.StatusBadRequest, w.Code)
-			assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+			assert.Equal(t, "application/problem+json", w.Header().Get("Content-Type"))
 
 			var errorResponse simbaErrors.ErrorResponse
 			err := json.NewDecoder(w.Body).Decode(&errorResponse)
 			assert.NoError(t, err)
 
 			assert.Equal(t, http.StatusBadRequest, errorResponse.Status)
-			assert.Equal(t, "Bad Request", errorResponse.Error)
-			expectedPath := tt.path
-			if idx := strings.Index(expectedPath, "?"); idx != -1 {
-				expectedPath = expectedPath[:idx]
-			}
-			assert.Equal(t, expectedPath, errorResponse.Path)
-			assert.Equal(t, http.MethodGet, errorResponse.Method)
-			assert.Equal(t, "request validation failed", errorResponse.Message)
+			assert.Equal(t, "Bad Request", errorResponse.Title)
+			assert.Equal(t, "request validation failed", errorResponse.Detail)
 		})
 	}
 }
@@ -524,11 +508,8 @@ func TestTextUnmarshalerParameters(t *testing.T) {
 		err := json.NewDecoder(w.Body).Decode(&errorResponse)
 		assert.NoError(t, err)
 		assert.Equal(t, http.StatusBadRequest, errorResponse.Status)
-		assert.Equal(t, "request validation failed", errorResponse.Message)
-		detailsBytes, _ := json.Marshal(errorResponse.Details)
-		var details []validation.ValidationError
-		_ = json.Unmarshal(detailsBytes, &details)
-		assert.Equal(t, []validation.ValidationError{{Field: "id", Err: "invalid value invalid-123 for id"}}, details)
+		assert.Equal(t, "request validation failed", errorResponse.Detail)
+		assert.Equal(t, []simbaErrors.FieldError{{Field: "id", Detail: "invalid value invalid-123 for id"}}, errorResponse.Errors)
 	})
 }
 

@@ -64,9 +64,13 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 
 	contentType := r.Header.Get("Content-Type")
 	mediaType, _, err := mime.ParseMediaType(contentType)
-	if err != nil || mediaType != "application/json" {
+	switch {
+	case contentType != "" && err != nil:
+		// The header itself is malformed: a client error in the request, not an unsupported media type.
+		return malformedContentType("invalid media type", err)
+	case err != nil || mediaType != "application/json":
 		return simbaErrors.ErrInvalidContentType.
-			WithDetails("expected application/json, got: " + contentType)
+			WithDetails([]simbaErrors.FieldError{{Field: "Content-Type", Detail: "expected application/json"}})
 	}
 
 	requestSettings := getConfigurationFromContext(r.Context())
@@ -85,8 +89,8 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 		return simbaErrors.NewSimbaError(
 			http.StatusInternalServerError,
 			"invalid default value(s)",
-			nil,
-		).WithDetails(errs)
+			joinValidationErrors(errs),
+		)
 	}
 
 	var validationTarget any = req
@@ -103,7 +107,7 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 			http.StatusBadRequest,
 			"request validation failed",
 			nil,
-		).WithDetails(validationErrors)
+		).WithReason(simbaErrors.ReasonValidation).WithDetails(validationErrors)
 	}
 
 	return nil
@@ -118,15 +122,15 @@ func readJson(body io.ReadCloser, requestSettings *settings.Request, model any) 
 				http.StatusUnprocessableEntity,
 				"invalid request body",
 				timeParseError,
-			).WithDetails("invalid time format: " + timeParseError.Value)
+			).WithReason(simbaErrors.ReasonInvalidRequest)
 		}
 
 		if syntacticError, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
 			return simbaErrors.NewSimbaError(
-				http.StatusUnprocessableEntity,
+				http.StatusBadRequest,
 				"invalid request body",
 				syntacticError,
-			).WithDetails("invalid syntax at offset: " + strconv.FormatInt(syntacticError.ByteOffset, 10))
+			).WithReason(simbaErrors.ReasonInvalidRequest)
 		}
 
 		if semanticError, ok := errors.AsType[*json.SemanticError](err); ok && isTypeMismatch(semanticError) {
@@ -134,7 +138,11 @@ func readJson(body io.ReadCloser, requestSettings *settings.Request, model any) 
 				http.StatusUnprocessableEntity,
 				"invalid request body",
 				semanticError,
-			).WithDetails("invalid type for field: " + string(semanticError.JSONPointer) + ", expected " + semanticError.GoType.String())
+			).WithReason(simbaErrors.ReasonInvalidRequest).
+				WithDetails([]simbaErrors.FieldError{{
+					Field:  jsonPointerToField(string(semanticError.JSONPointer)),
+					Detail: "expected " + jsonTypeName(semanticError.GoType),
+				}})
 		}
 
 		// Default case for JSON decoding errors
@@ -142,7 +150,7 @@ func readJson(body io.ReadCloser, requestSettings *settings.Request, model any) 
 			http.StatusUnprocessableEntity,
 			"invalid request body",
 			err,
-		).WithDetails("error decoding JSON")
+		).WithReason(simbaErrors.ReasonInvalidRequest)
 	}
 	return nil
 }
@@ -185,4 +193,69 @@ func setDefaultsFromTags(model any) []validation.ValidationError {
 		}
 	}
 	return errs
+}
+
+// joinValidationErrors joins validation errors into a single internal error that is never written to the response body.
+func joinValidationErrors(errs []validation.ValidationError) error {
+	joined := make([]error, len(errs))
+	for i, e := range errs {
+		joined[i] = e
+	}
+	return errors.Join(joined...)
+}
+
+// jsonPointerToField converts a JSON pointer such as /address/zip or /roles/1 to the
+// field notation used in error bodies: address.zip or roles[1].
+func jsonPointerToField(pointer string) string {
+	var b strings.Builder
+	for _, seg := range strings.Split(strings.TrimPrefix(pointer, "/"), "/") {
+		if seg == "" {
+			continue
+		}
+		seg = strings.ReplaceAll(strings.ReplaceAll(seg, "~1", "/"), "~0", "~")
+		if _, err := strconv.Atoi(seg); err == nil {
+			b.WriteString("[" + seg + "]")
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte('.')
+		}
+		b.WriteString(seg)
+	}
+	if b.Len() == 0 {
+		return "body"
+	}
+	return b.String()
+}
+
+// jsonTypeName describes a Go type as the JSON type a client is expected to send,
+// without exposing Go type names.
+func jsonTypeName(t reflect.Type) string {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.Bool:
+		return "boolean"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return "number"
+	case reflect.String:
+		return "string"
+	case reflect.Slice, reflect.Array:
+		return "array"
+	case reflect.Struct, reflect.Map:
+		return "object"
+	default:
+		return "a different type"
+	}
+}
+
+// malformedContentType is a 400 for a Content-Type header that cannot be parsed. A well-formed header naming
+// the wrong media type is a 415 instead (see [simbaErrors.ErrInvalidContentType]).
+func malformedContentType(detail string, err error) *simbaErrors.SimbaError {
+	return simbaErrors.NewSimbaError(http.StatusBadRequest, "invalid content type", err).
+		WithReason(simbaErrors.ReasonInvalidContentType).
+		WithDetails([]simbaErrors.FieldError{{Field: "Content-Type", Detail: detail}})
 }

@@ -169,6 +169,6 @@ func TestAuthenticatedRawBodyHandler(t *testing.T) {
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 		var errorResponse simbaErrors.ErrorResponse
 		_ = json.NewDecoder(w.Body).Decode(&errorResponse)
-		assert.Equal(t, "unauthorized", errorResponse.Message)
+		assert.Equal(t, "unauthorized", errorResponse.Detail)
 	})
 }

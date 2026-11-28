@@ -990,3 +990,77 @@ func unmarshalJSON(t *testing.T, schema []byte) openAPIDoc {
 
 	return jsonDoc
 }
+
+func TestErrorResponsesUseProblemJSON(t *testing.T) {
+	t.Parallel()
+
+	generator := simbaOpenapi.NewOpenAPIGenerator()
+	routeInfo := []openapiModels.RouteInfo{
+		{
+			Method:      http.MethodPost,
+			Path:        "/test/{id}",
+			Accepts:     mimetypes.ApplicationJSON,
+			Produces:    mimetypes.ApplicationJSON,
+			Handler:     simbaTest.BearerTokenAuthHandler,
+			ReqBody:     simbaTest.RequestBody{},
+			RespBody:    simbaTest.ResponseBody{},
+			Params:      simbaTest.Params{},
+			AuthHandler: simbaTest.BearerAuthAuthenticationHandler,
+			AuthModel:   simbaTest.User{},
+		},
+	}
+
+	schema, err := generator.GenerateDocumentation(context.Background(), "Test", "1.0.0", routeInfo)
+	assert.NoError(t, err)
+
+	var doc map[string]any
+	assert.NoError(t, json.Unmarshal(schema, &doc))
+
+	responses := doc["paths"].(map[string]any)["/test/{id}"].(map[string]any)["post"].(map[string]any)["responses"].(map[string]any)
+
+	for _, code := range []string{"400", "401", "403", "422", "500"} {
+		resp, ok := responses[code].(map[string]any)
+		assert.True(t, ok, "missing response %s", code)
+		content := resp["content"].(map[string]any)
+		assert.Equal(t, 1, len(content), "response %s content types: %v", code, content)
+		media, ok := content["application/problem+json"].(map[string]any)
+		assert.True(t, ok, "response %s is not application/problem+json: %v", code, content)
+		assert.Equal[any](t, "#/components/schemas/SimbaErrorsErrorResponse", media["schema"].(map[string]any)["$ref"])
+	}
+
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+
+	problem := schemas["SimbaErrorsErrorResponse"].(map[string]any)
+	props := problem["properties"].(map[string]any)
+	got := make([]string, 0, len(props))
+	for k := range props {
+		got = append(got, k)
+	}
+	assert.ContainsOnlyInAnyOrder(t, []string{"type", "title", "status", "detail", "reason", "timestamp", "traceId", "errors"}, got)
+
+	var required []string
+	for _, r := range problem["required"].([]any) {
+		required = append(required, r.(string))
+	}
+	assert.ContainsOnlyInAnyOrder(t, []string{"type", "title", "status", "detail", "reason", "timestamp"}, required)
+
+	for name, p := range props {
+		desc, _ := p.(map[string]any)["description"].(string)
+		assert.NotEmpty(t, desc, "member %s has no description", name)
+	}
+
+	errorsProp := props["errors"].(map[string]any)
+	ref := errorsProp["items"].(map[string]any)["$ref"].(string)
+	fieldErrorName := ref[len("#/components/schemas/"):]
+	fieldError := schemas[fieldErrorName].(map[string]any)
+	fieldProps := fieldError["properties"].(map[string]any)
+	assert.Equal(t, 2, len(fieldProps))
+	_, hasField := fieldProps["field"]
+	_, hasDetail := fieldProps["detail"]
+	assert.True(t, hasField && hasDetail)
+	var fieldRequired []string
+	for _, r := range fieldError["required"].([]any) {
+		fieldRequired = append(fieldRequired, r.(string))
+	}
+	assert.ContainsOnlyInAnyOrder(t, []string{"field", "detail"}, fieldRequired)
+}

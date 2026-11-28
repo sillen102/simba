@@ -159,8 +159,8 @@ func TestMultipartHandlerErrors(t *testing.T) {
 				_ = writer.Close()
 				return body
 			},
-			expectedStatus: http.StatusBadRequest,
-			expectedError:  "Bad Request",
+			expectedStatus: http.StatusUnsupportedMediaType,
+			expectedError:  "Unsupported Media Type",
 			expectedMsg:    "invalid content type",
 		},
 		{
@@ -199,18 +199,16 @@ func TestMultipartHandlerErrors(t *testing.T) {
 			app.Router.ServeHTTP(w, req)
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
-			assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+			assert.Equal(t, "application/problem+json", w.Header().Get("Content-Type"))
 
 			var errorResponse simbaErrors.ErrorResponse
 			err := json.NewDecoder(w.Body).Decode(&errorResponse)
 			assert.NoError(t, err)
 
 			assert.Equal(t, tt.expectedStatus, errorResponse.Status)
-			assert.Equal(t, tt.expectedError, errorResponse.Error)
-			assert.Equal(t, tt.path, errorResponse.Path)
-			assert.Equal(t, tt.method, errorResponse.Method)
+			assert.Equal(t, tt.expectedError, errorResponse.Title)
 			if tt.expectedMsg != "" {
-				assert.Equal(t, tt.expectedMsg, errorResponse.Message)
+				assert.Equal(t, tt.expectedMsg, errorResponse.Detail)
 			}
 		})
 	}
@@ -300,7 +298,7 @@ func TestAuthenticatedMultipartHandler(t *testing.T) {
 		var errorResponse simbaErrors.ErrorResponse
 		err := json.NewDecoder(w.Body).Decode(&errorResponse)
 		assert.NoError(t, err)
-		assert.Equal(t, "unauthorized", errorResponse.Message)
+		assert.Equal(t, "unauthorized", errorResponse.Detail)
 	})
 
 	t.Run("authenticated multipart handler with custom error", func(t *testing.T) {
@@ -324,6 +322,6 @@ func TestAuthenticatedMultipartHandler(t *testing.T) {
 		var errorResponse simbaErrors.ErrorResponse
 		err := json.NewDecoder(w.Body).Decode(&errorResponse)
 		assert.NoError(t, err)
-		assert.Equal(t, "forbidden", errorResponse.Message)
+		assert.Equal(t, "forbidden", errorResponse.Detail)
 	})
 }

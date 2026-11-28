@@ -3,12 +3,31 @@ package simbaErrors
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/sillen102/simba/logging"
 	"github.com/sillen102/simba/simbaContext"
+	"github.com/sillen102/simba/validation"
 )
+
+// Reasons used for errors Simba creates itself.
+const (
+	ReasonInvalidContentType = "InvalidContentType"
+	ReasonInvalidRequest     = "InvalidRequest"
+	ReasonValidation         = "Validation"
+	ReasonUnauthorized       = "Unauthorized"
+	ReasonNotFound           = "NotFound"
+	ReasonMethodNotAllowed   = "MethodNotAllowed"
+)
+
+// DefaultDetail is the detail used when an error provides no public message.
+const DefaultDetail = "an unexpected error occurred"
+
+// ProblemContentType is the media type of every error response.
+const ProblemContentType = "application/problem+json"
 
 type StatusCodeProvider interface {
 	StatusCode() int
@@ -30,7 +49,8 @@ type SimbaError struct {
 	statusCode    int
 	publicMessage string
 	err           error
-	details       any `exhaustruct:"optional"`
+	details       any    //exhaustruct:optional
+	reason        string //exhaustruct:optional
 }
 
 func NewSimbaError(statusCode int, publicMessage string, err error) *SimbaError {
@@ -47,6 +67,19 @@ func (e *SimbaError) WithDetails(details any) *SimbaError {
 		publicMessage: e.publicMessage,
 		err:           e.err,
 		details:       details,
+		reason:        e.reason,
+	}
+}
+
+// WithReason returns a copy of the error carrying a machine-readable reason, written to the
+// `reason` member of the problem body. An [ErrorCodeProvider] found in the error chain takes precedence.
+func (e *SimbaError) WithReason(reason string) *SimbaError {
+	return &SimbaError{
+		statusCode:    e.statusCode,
+		publicMessage: e.publicMessage,
+		err:           e.err,
+		details:       e.details,
+		reason:        reason,
 	}
 }
 
@@ -73,108 +106,183 @@ func (e *SimbaError) Details() any {
 	return e.details
 }
 
-// ErrorResponse defines the structure of an error message.
-type ErrorResponse struct {
-	// Timestamp of the error
-	Timestamp time.Time `json:"timestamp" example:"2021-01-01T12:00:00Z"`
-	// HTTP status code
-	Status int `json:"status" example:"400"`
-	// HTTP error type
-	Error string `json:"error" example:"Bad Request"`
-	// Path of the Request
-	Path string `json:"path" example:"/api/v1/users"`
-	// Method of the Request
-	Method string `json:"method" example:"GET"`
-	// Request ID
-	RequestID string `json:"requestId,omitempty" example:"123e4567-e89b-12d3-a456-426614174000" required:"false"`
-	// Error code
-	ErrorCode string `json:"errorCode,omitempty" example:"123-123" required:"false"`
-	// Error message
-	Message string `json:"message,omitempty" example:"Validation failed"`
-	// Validation errors
-	Details any `json:"details,omitempty" required:"false"`
+// FieldError describes a problem with a single input.
+type FieldError struct {
+	// Name of the input as the client sent it: a body member path (roles, address.zip, roles[1]) or a query/path/header parameter name
+	Field string `description:"Name of the input as the client sent it: a body member path (roles, address.zip, roles[1]) or a query/path/header parameter name" json:"field" example:"roles" required:"true"`
+	// Human-readable, client-safe description of the problem
+	Detail string `description:"Human-readable, client-safe description of the problem" json:"detail" example:"agent cannot be combined with buyer or seller" required:"true"`
 }
 
-// WriteError is a helper function for handling errors in HTTP handlers.
+// ErrorResponse is an RFC 9457 problem details object, served as application/problem+json.
+type ErrorResponse struct {
+	// Problem type, always about:blank
+	Type string `description:"Problem type, always about:blank" json:"type" example:"about:blank" required:"true"`
+	// HTTP status text, never per occurrence
+	Title string `description:"HTTP status text, never per occurrence" json:"title" example:"Bad Request" required:"true"`
+	// HTTP status code
+	Status int `description:"HTTP status code" json:"status" example:"400" required:"true"`
+	// Human-readable explanation, safe to show to a client
+	Detail string `description:"Human-readable explanation, safe to show to a client" json:"detail" example:"request validation failed" required:"true"`
+	// Machine-readable, stable error code
+	Reason string `description:"Machine-readable, stable error code" json:"reason" example:"Validation" required:"true"`
+	// Timestamp of the error (UTC, RFC 3339)
+	Timestamp time.Time `description:"Timestamp of the error (UTC, RFC 3339)" json:"timestamp" example:"2026-11-28T10:15:00Z" required:"true"`
+	// Trace/request id, when present
+	TraceID string `description:"Trace/request id, when present" json:"traceId,omitempty" example:"4bf92f35" required:"false"`
+	// Field errors, only for validation failures
+	Errors []FieldError `description:"Field errors, only for validation failures" json:"errors,omitempty" required:"false"`
+}
+
+// WithErrors sets the field errors on the response and returns it.
+func (e *ErrorResponse) WithErrors(errs []FieldError) *ErrorResponse {
+	e.Errors = errs
+	return e
+}
+
+// NewErrorResponse creates a problem details body for the request. It fills type, title, timestamp and traceId.
+// Use it with [WriteErrorResponse] outside of a Simba handler.
+func NewErrorResponse(r *http.Request, status int, reason, detail string) *ErrorResponse {
+	return &ErrorResponse{
+		Type:      "about:blank",
+		Title:     http.StatusText(status),
+		Status:    status,
+		Detail:    detail,
+		Reason:    reason,
+		Timestamp: time.Now().UTC(),
+		TraceID:   simbaContext.GetTraceID(r.Context()),
+		Errors:    nil,
+	}
+}
+
+// WriteErrorResponse writes the problem details body as application/problem+json.
+func WriteErrorResponse(w http.ResponseWriter, resp *ErrorResponse) error {
+	w.Header().Set("Content-Type", ProblemContentType)
+	w.WriteHeader(resp.Status)
+	return json.NewEncoder(w).Encode(resp)
+}
+
+// WriteError writes err as a problem details response. It logs the full error at error level, but the body only
+// contains client-safe members.
+//
+// status: [StatusCodeProvider] / [SimbaError], else 500.
+// reason: [ErrorCodeProvider] anywhere in the chain, else the reason set with [SimbaError.WithReason], else the status text without spaces.
+// detail: [PublicMessageProvider] anywhere in the chain, else the [SimbaError] public message, else a fixed text. Never err.Error().
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	statusCode := http.StatusInternalServerError
-	errorCode := ""
-	message := err.Error()
 	var details any
 
 	if simbaErr, ok := errors.AsType[*SimbaError](err); ok && simbaErr != nil {
-		// If the error is a SimbaError, extract its properties
 		statusCode = simbaErr.StatusCode()
-		message = simbaErr.PublicMessage()
 		details = simbaErr.Details()
-	} else {
-		if statusCoder, ok := err.(StatusCodeProvider); ok {
-			statusCode = statusCoder.StatusCode()
-		}
-
-		if errorProvider, ok := err.(ErrorCodeProvider); ok {
-			errorCode = errorProvider.ErrorCode()
-		}
-
-		if msgProvider, ok := err.(PublicMessageProvider); ok {
-			message = msgProvider.PublicMessage()
-		}
-
-		if detailProvider, ok := err.(DetailProvider); ok {
+	} else if statusCoder, ok := err.(StatusCodeProvider); ok {
+		statusCode = statusCoder.StatusCode()
+	}
+	if details == nil {
+		var detailProvider DetailProvider
+		if errors.As(err, &detailProvider) {
 			details = detailProvider.Details()
 		}
 	}
 
-	logging.From(r.Context()).Error(err.Error(),
+	reason := ""
+	var codeProvider ErrorCodeProvider
+	if errors.As(err, &codeProvider) {
+		reason = codeProvider.ErrorCode()
+	}
+	if reason == "" {
+		reason = reasonFromChain(err)
+	}
+	if reason == "" {
+		reason = strings.ReplaceAll(http.StatusText(statusCode), " ", "")
+	}
+
+	detail := ""
+	var msgProvider PublicMessageProvider
+	if errors.As(err, &msgProvider) {
+		detail = msgProvider.PublicMessage()
+	}
+	if detail == "" {
+		detail = DefaultDetail
+	}
+
+	logger := logging.From(r.Context())
+	logger.Error(err.Error(),
 		"statusCode", statusCode,
 		"error", err,
 	)
 
-	err = writeJSONError(w, newErrorResponse(r, statusCode, message, errorCode, details))
-	if err != nil {
-		HandleUnexpectedError(w)
-		return
+	resp := NewErrorResponse(r, statusCode, reason, detail)
+	fieldErrors, supported := toFieldErrors(details)
+	if len(fieldErrors) > 0 {
+		resp.WithErrors(fieldErrors)
 	}
+	if details != nil && !supported {
+		logger.Debug("error details dropped from response body", "detailsType", fmt.Sprintf("%T", details))
+	}
+
+	if writeErr := WriteErrorResponse(w, resp); writeErr != nil {
+		HandleUnexpectedError(w)
+	}
+}
+
+// reasonFromChain returns the first non-empty reason set via WithReason along the error chain.
+func reasonFromChain(err error) string {
+	for err != nil {
+		if simbaErr, ok := err.(*SimbaError); ok && //nolint:errorlint // intentional manual chain walk
+			simbaErr != nil && simbaErr.reason != "" {
+			return simbaErr.reason
+		}
+		switch u := err.(type) { //nolint:errorlint // intentional manual chain walk
+		case interface{ Unwrap() error }:
+			err = u.Unwrap()
+		case interface{ Unwrap() []error }:
+			for _, e := range u.Unwrap() {
+				if reason := reasonFromChain(e); reason != "" {
+					return reason
+				}
+			}
+			return ""
+		default:
+			return ""
+		}
+	}
+	return ""
+}
+
+// toFieldErrors converts supported details values to field errors.
+// The boolean reports whether the value type is supported.
+func toFieldErrors(details any) ([]FieldError, bool) {
+	switch d := details.(type) {
+	case []FieldError:
+		return d, true
+	case []validation.ValidationError:
+		return fromValidation(d), true
+	case validation.ValidationErrors:
+		return fromValidation(d), true
+	default:
+		return nil, false
+	}
+}
+
+func fromValidation(errs []validation.ValidationError) []FieldError {
+	out := make([]FieldError, len(errs))
+	for i, e := range errs {
+		out[i] = FieldError{Field: e.Field, Detail: e.Err}
+	}
+	return out
 }
 
 // HandleUnexpectedError is a helper function for handling unexpected errors.
 func HandleUnexpectedError(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", ProblemContentType)
 	w.WriteHeader(http.StatusInternalServerError)
-}
-
-// writeJSONError writes a JSON error response to the response writer.
-func writeJSONError(w http.ResponseWriter, errorResponse *ErrorResponse) error {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(errorResponse.Status)
-	return json.NewEncoder(w).Encode(errorResponse)
-}
-
-// newErrorResponse creates a new ErrorResponse instance with the given status and message.
-func newErrorResponse(r *http.Request, status int, message string, errorCode string, details any) *ErrorResponse {
-	// Safely get TraceID from context
-	var traceID string
-	if id := r.Context().Value(simbaContext.TraceIDKey); id != nil {
-		if strID, ok := id.(string); ok {
-			traceID = strID
-		}
-	}
-
-	return &ErrorResponse{
-		Timestamp: time.Now().UTC(),
-		Status:    status,
-		Error:     http.StatusText(status),
-		Path:      r.URL.Path,
-		Method:    r.Method,
-		RequestID: traceID,
-		ErrorCode: errorCode,
-		Message:   message,
-		Details:   details,
-	}
 }
 
 // Predefined errors for common scenarios.
 var (
-	ErrInvalidContentType = NewSimbaError(http.StatusBadRequest, "invalid content type", errors.New("invalid content type"))
-	ErrInvalidRequest     = NewSimbaError(http.StatusUnprocessableEntity, "invalid request", errors.New("failed to decode request body"))
+	ErrInvalidContentType = NewSimbaError(http.StatusUnsupportedMediaType, "invalid content type", errors.New("invalid content type")).
+				WithReason(ReasonInvalidContentType)
+	ErrInvalidRequest = NewSimbaError(http.StatusUnprocessableEntity, "invalid request", errors.New("failed to decode request body")).
+				WithReason(ReasonInvalidRequest)
 )

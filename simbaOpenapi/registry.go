@@ -10,13 +10,13 @@ import (
 // at build time by simba-docgen. Empty fields fall back to the defaults derived
 // from the handler's name.
 type HandlerDocs struct {
-	ID          string         `exhaustruct:"optional"`
-	Tags        []string       `exhaustruct:"optional"`
-	Summary     string         `exhaustruct:"optional"`
-	Description string         `exhaustruct:"optional"`
-	StatusCode  int            `exhaustruct:"optional"`
-	Deprecated  bool           `exhaustruct:"optional"`
-	Errors      []HandlerError `exhaustruct:"optional"`
+	ID          string         //exhaustruct:optional
+	Tags        []string       //exhaustruct:optional
+	Summary     string         //exhaustruct:optional
+	Description string         //exhaustruct:optional
+	StatusCode  int            //exhaustruct:optional
+	Deprecated  bool           //exhaustruct:optional
+	Errors      []HandlerError //exhaustruct:optional
 }
 
 // HandlerError is a documented error response.
@@ -26,7 +26,7 @@ type HandlerError struct {
 }
 
 var registry = struct {
-	sync.RWMutex `exhaustruct:"optional"`
+	sync.RWMutex //exhaustruct:optional
 	docs         map[string]HandlerDocs
 }{docs: make(map[string]HandlerDocs)}
 

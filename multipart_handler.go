@@ -2,6 +2,7 @@ package simba
 
 import (
 	"context"
+	"errors"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -262,17 +263,15 @@ func handleMultipartRequest[Params any](r *http.Request) (*models.MultipartReque
 		return nil, err
 	}
 
-	if _, mediaParams, mediaErr := mime.ParseMediaType(contentType); mediaErr != nil || mediaParams["boundary"] == "" {
-		e := simbaErrors.ErrInvalidContentType
-		if mediaErr != nil {
-			e = e.WithDetails(mediaErr.Error())
-		}
-		return nil, e
+	if _, mediaParams, mediaErr := mime.ParseMediaType(contentType); mediaErr != nil {
+		return nil, malformedContentType("invalid media type", mediaErr)
+	} else if mediaParams["boundary"] == "" {
+		return nil, malformedContentType("missing multipart boundary", errors.New("missing multipart boundary"))
 	}
 
 	multipartReader, err := r.MultipartReader()
 	if err != nil {
-		return nil, simbaErrors.ErrInvalidRequest.WithDetails(err.Error())
+		return nil, simbaErrors.NewSimbaError(http.StatusBadRequest, "invalid request", err).WithReason(simbaErrors.ReasonInvalidRequest)
 	}
 
 	return &models.MultipartRequest[Params]{
