@@ -276,7 +276,7 @@ Every error Simba writes is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457
 
 | Member      | Required | Value |
 |-------------|----------|-------|
-| `type`      | yes      | Always `"about:blank"`. |
+| `type`      | yes      | `"about:blank"` by default, or a problem type URI built from a configured base and the `reason` (see [Problem type URIs](#problem-type-uris)). |
 | `title`     | yes      | `http.StatusText(status)`, never per occurrence. |
 | `status`    | yes      | The HTTP status of the response. |
 | `detail`    | yes      | Human-readable text that is safe to show to a client. |
@@ -333,6 +333,29 @@ _ = simbaErrors.WriteErrorResponse(w, resp)
 `NewErrorResponse` fills `type`, `title`, `timestamp` and `traceId`. Unlike `simbaErrors.WriteError`, `WriteErrorResponse` does not log.
 
 In the OpenAPI document all error responses use `application/problem+json` and the `SimbaErrorsErrorResponse` schema (with `FieldError` as its own component).
+
+### Problem type URIs
+
+The `type` member is `about:blank` by default. To give each error its own problem type URI, set a base. The reason is path-escaped and appended to the base exactly as given, so the base must end in the separator your URI scheme needs, such as `/` or `:`. Only path-style and URN bases are supported. Query-style bases such as `https://example.com/p?code=` are not, because `&`, `=` and `+` in a reason are not escaped. An empty reason gives `about:blank`:
+
+```
+https://example.com/problems/NotFound
+https://example.com/problems/InvalidContentType
+```
+
+Set the base with the option or the environment variable:
+
+```go
+// Option
+app := simba.New(settings.WithProblemTypeBase("https://example.com/problems/"))
+```
+
+```bash
+# Environment variable
+export SIMBA_REQUEST_PROBLEM_TYPE_BASE=https://example.com/problems/
+```
+
+You can also call `simbaErrors.SetProblemTypeBase` directly. The base is process-wide and applies to every error response, including the router's 404 and 405. `simba.New` only sets it when the setting is non-empty, so the last application created with a base wins. Leave it empty to keep `about:blank`.
 
 ---
 

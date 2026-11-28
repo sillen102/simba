@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/sillen102/simba/logging"
@@ -116,8 +118,8 @@ type FieldError struct {
 
 // ErrorResponse is an RFC 9457 problem details object, served as application/problem+json.
 type ErrorResponse struct {
-	// Problem type, always about:blank
-	Type string `description:"Problem type, always about:blank" json:"type" example:"about:blank" required:"true"`
+	// Problem type: about:blank by default, or the configured base (see SetProblemTypeBase) followed by the reason
+	Type string `description:"Problem type: about:blank by default, or the configured base (see SetProblemTypeBase) followed by the reason" json:"type" example:"about:blank" required:"true"`
 	// HTTP status text, never per occurrence
 	Title string `description:"HTTP status text, never per occurrence" json:"title" example:"Bad Request" required:"true"`
 	// HTTP status code
@@ -140,11 +142,36 @@ func (e *ErrorResponse) WithErrors(errs []FieldError) *ErrorResponse {
 	return e
 }
 
+// problemTypeBase holds the base set by SetProblemTypeBase. Nil means about:blank.
+var problemTypeBase atomic.Pointer[string]
+
+// SetProblemTypeBase sets the base of the problem type URI written to the `type` member. The reason is
+// path-escaped and appended to the base exactly as given, so the base must end in the separator the URI needs
+// (for example "/" or ":"). Only path-style and URN bases are supported: query-style bases are not, since the
+// reason is escaped for a path segment only. Pass "" (the default) to write about:blank. It is process-wide and safe for
+// concurrent use, but it is meant to be called once at startup, before requests are served.
+func SetProblemTypeBase(base string) {
+	if base == "" {
+		problemTypeBase.Store(nil)
+		return
+	}
+	problemTypeBase.Store(&base)
+}
+
+// problemType returns the `type` member for a reason.
+func problemType(reason string) string {
+	base := problemTypeBase.Load()
+	if base == nil || reason == "" {
+		return "about:blank"
+	}
+	return *base + url.PathEscape(reason)
+}
+
 // NewErrorResponse creates a problem details body for the request. It fills type, title, timestamp and traceId.
 // Use it with [WriteErrorResponse] outside of a Simba handler.
 func NewErrorResponse(r *http.Request, status int, reason, detail string) *ErrorResponse {
 	return &ErrorResponse{
-		Type:      "about:blank",
+		Type:      problemType(reason),
 		Title:     http.StatusText(status),
 		Status:    status,
 		Detail:    detail,

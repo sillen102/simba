@@ -278,3 +278,24 @@ func mockEnvGetter(key, value string) func(key string) string {
 
 	return getEnvFunc
 }
+
+func TestLoadProblemTypeBaseDefault(t *testing.T) {
+	t.Parallel()
+	s, err := settings.Load()
+	assert.NoError(t, err)
+	assert.Equal(t, "", s.ProblemTypeBase)
+}
+
+func TestLoadProblemTypeBaseFromEnvironment(t *testing.T) {
+	t.Parallel()
+	s, err := settings.Load(settings.WithEnvGetter(mockEnvGetter("SIMBA_REQUEST_PROBLEM_TYPE_BASE", "https://example.com/problems/")))
+	assert.NoError(t, err)
+	assert.Equal(t, "https://example.com/problems/", s.ProblemTypeBase)
+}
+
+func TestWithProblemTypeBase(t *testing.T) {
+	t.Parallel()
+	s, err := settings.Load(settings.WithProblemTypeBase("https://example.com/problems/"))
+	assert.NoError(t, err)
+	assert.Equal(t, "https://example.com/problems/", s.ProblemTypeBase)
+}
