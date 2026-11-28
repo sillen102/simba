@@ -16,8 +16,8 @@ import (
 
 // Provider manages OpenTelemetry tracer and meter providers.
 type Provider struct {
-	tracerProvider *sdktrace.TracerProvider `exhaustruct:"optional"`
-	meterProvider  *sdkmetric.MeterProvider `exhaustruct:"optional"`
+	tracerProvider *sdktrace.TracerProvider //exhaustruct:optional
+	meterProvider  *sdkmetric.MeterProvider //exhaustruct:optional
 	settings       *config.TelemetryConfig
 }
 

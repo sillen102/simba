@@ -264,6 +264,78 @@ app.Router.GET("/ws", simba.HTTPHandler(centrifugeHandler))
 
 ---
 
+## Error Responses
+
+Every error Simba writes is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details object, served as `application/problem+json`:
+
+```json
+{"type":"about:blank","title":"Bad Request","status":400,"detail":"request validation failed",
+ "reason":"Validation","timestamp":"2026-11-28T10:15:00Z","traceId":"4bf92f35",
+ "errors":[{"field":"roles","detail":"agent cannot be combined with buyer or seller"}]}
+```
+
+| Member      | Required | Value |
+|-------------|----------|-------|
+| `type`      | yes      | Always `"about:blank"`. |
+| `title`     | yes      | `http.StatusText(status)`, never per occurrence. |
+| `status`    | yes      | The HTTP status of the response. |
+| `detail`    | yes      | Human-readable text that is safe to show to a client. |
+| `reason`    | yes      | Machine-readable, stable code. |
+| `timestamp` | yes      | UTC, RFC 3339. |
+| `traceId`   | no       | The trace id Simba put in the request context, when present. |
+| `errors`    | no       | `[]FieldError` (`field`, `detail`), only for validation failures. Omitted when empty. |
+
+`field` names the input as the client sent it: a body member path (`roles`, `address.zip`, `roles[1]`) or a query/path/header parameter name.
+
+### How `reason` and `detail` are chosen
+
+`reason`, first match wins:
+
+1. `ErrorCode() string` from an error implementing `simbaErrors.ErrorCodeProvider`, found anywhere in the error chain (`errors.As`), including inside a `*SimbaError`.
+2. The reason set with `(*SimbaError).WithReason`.
+3. The status text without spaces: `BadRequest`, `UnprocessableEntity`, `InternalServerError`, ...
+
+`detail`, first match wins:
+
+1. `PublicMessage() string` from an error implementing `simbaErrors.PublicMessageProvider`, found anywhere in the chain. A `*SimbaError` is one.
+2. The fixed text `an unexpected error occurred`.
+
+`err.Error()` is **never** written to the body; it is only logged. Return a `*SimbaError` (or implement the providers) to control what clients see:
+
+```go
+return nil, simbaErrors.NewSimbaError(http.StatusConflict, "email already registered", err).
+    WithReason("EmailTaken")
+```
+
+`status` comes from `StatusCodeProvider` or a `*SimbaError`, else 500. `errors` comes from `DetailProvider.Details()` (`(*SimbaError).WithDetails`) when the value is `[]validation.ValidationError`, `validation.ValidationErrors` or `[]simbaErrors.FieldError`. Any other details value is dropped from the body and logged at debug level.
+
+### Errors Simba creates itself
+
+| Case | Status | `reason` |
+|------|--------|----------|
+| Missing or wrong media type | 415 | `InvalidContentType` |
+| Malformed `Content-Type` header (unparsable, multipart without boundary) | 400 | `InvalidContentType` |
+| Malformed body (invalid, empty or truncated JSON; unreadable multipart) | 400 | `InvalidRequest` |
+| Well-formed body that does not fit the model (wrong type, unknown field) | 422 | `InvalidRequest` |
+| Request/parameter validation | 400 | `Validation` |
+| Missing/invalid auth | 401 | `Unauthorized`, unless the auth error supplies a code |
+| No route matched | 404 | `NotFound` |
+| Method not allowed | 405 | `MethodNotAllowed` (with the `Allow` header) |
+
+### Writing the same body outside a Simba handler
+
+```go
+resp := simbaErrors.NewErrorResponse(r, http.StatusTooManyRequests, "RateLimited", "slow down").
+    WithErrors([]simbaErrors.FieldError{{Field: "X-Api-Key", Detail: "quota exceeded"}})
+_ = simbaErrors.WriteErrorResponse(w, resp)
+```
+
+`NewErrorResponse` fills `type`, `title`, `timestamp` and `traceId`. Unlike `simbaErrors.WriteError`, `WriteErrorResponse` does not log.
+
+In the OpenAPI document all error responses use `application/problem+json` and the `SimbaErrorsErrorResponse` schema (with `FieldError` as its own component).
+
+---
+
 ## Logging
 
 Simba uses `slog` for logging. With `simba.Default()`, a logger is injected into each request context. To use a custom logger:

@@ -9,7 +9,8 @@ import (
 type fileCache struct {
 	files map[string]*ast.File       // Cache of parsed files
 	funcs map[string]map[string]bool // Map of filename to function names
-	mutex sync.RWMutex `exhaustruct:"optional"` // Mutex for thread safety
+	//exhaustruct:optional
+	mutex sync.RWMutex // Mutex for thread safety
 }
 
 // newFileCache creates a new file cache.

@@ -180,8 +180,8 @@ func TestHandlerErrors(t *testing.T) {
 			path:           "/test",
 			contentType:    "",
 			body:           `{"test": "test"}`,
-			expectedStatus: http.StatusBadRequest,
-			expectedError:  "Bad Request",
+			expectedStatus: http.StatusUnsupportedMediaType,
+			expectedError:  "Unsupported Media Type",
 			expectedMsg:    "invalid content type",
 		},
 		{
@@ -190,8 +190,8 @@ func TestHandlerErrors(t *testing.T) {
 			path:           "/test",
 			contentType:    "application/json",
 			body:           `{"test": invalid}`,
-			expectedStatus: http.StatusUnprocessableEntity,
-			expectedError:  "Unprocessable Entity",
+			expectedStatus: http.StatusBadRequest,
+			expectedError:  "Bad Request",
 			expectedMsg:    "invalid request body",
 		},
 		{
@@ -226,18 +226,16 @@ func TestHandlerErrors(t *testing.T) {
 			app.Router.ServeHTTP(w, req)
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
-			assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+			assert.Equal(t, "application/problem+json", w.Header().Get("Content-Type"))
 
 			var errorResponse simbaErrors.ErrorResponse
 			err := json.NewDecoder(w.Body).Decode(&errorResponse)
 			assert.NoError(t, err)
 
 			assert.Equal(t, tt.expectedStatus, errorResponse.Status)
-			assert.Equal(t, tt.expectedError, errorResponse.Error)
-			assert.Equal(t, tt.path, errorResponse.Path)
-			assert.Equal(t, tt.method, errorResponse.Method)
+			assert.Equal(t, tt.expectedError, errorResponse.Title)
 			if tt.expectedMsg != "" {
-				assert.Equal(t, tt.expectedMsg, errorResponse.Message)
+				assert.Equal(t, tt.expectedMsg, errorResponse.Detail)
 			}
 		})
 	}
@@ -331,7 +329,7 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 		var errorResponse simbaErrors.ErrorResponse
 		err := json.NewDecoder(w.Body).Decode(&errorResponse)
 		assert.NoError(t, err)
-		assert.Equal(t, "unauthorized", errorResponse.Message)
+		assert.Equal(t, "unauthorized", errorResponse.Detail)
 	})
 
 	t.Run("auth func returns custom error", func(t *testing.T) {
@@ -355,7 +353,7 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 		var errorResponse simbaErrors.ErrorResponse
 		err := json.NewDecoder(w.Body).Decode(&errorResponse)
 		assert.NoError(t, err)
-		assert.Equal(t, "forbidden", errorResponse.Message)
+		assert.Equal(t, "forbidden", errorResponse.Detail)
 	})
 }
 
@@ -387,8 +385,9 @@ func TestReadJson_DisallowUnknownFields(t *testing.T) {
 	err := json.NewDecoder(w.Body).Decode(&errorResponse)
 	assert.NoError(t, err)
 	assert.Equal(t, http.StatusUnprocessableEntity, errorResponse.Status)
-	assert.Equal(t, "invalid request body", errorResponse.Message)
-	assert.Equal(t, "error decoding JSON", errorResponse.Details)
+	assert.Equal(t, "invalid request body", errorResponse.Detail)
+	assert.Equal(t, "InvalidRequest", errorResponse.Reason)
+	assert.Equal(t, 0, len(errorResponse.Errors))
 }
 
 type DefaultBody struct {

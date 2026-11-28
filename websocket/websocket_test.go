@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -1155,5 +1156,46 @@ func TestHandler_Middleware(t *testing.T) {
 		assert.Equal(t, "trace-0", traceIDs[0])
 		assert.Equal(t, "trace-1", traceIDs[1])
 		assert.Equal(t, "trace-2", traceIDs[2])
+	})
+}
+
+func TestHandler_FailedUpgradeWritesSingleResponse(t *testing.T) {
+	t.Parallel()
+
+	callbacks := func() simbawebsocket.Callbacks[models.NoParams] {
+		return simbawebsocket.Callbacks[models.NoParams]{
+			OnMessage: func(ctx context.Context, conn *simbawebsocket.Connection, data []byte) error { return nil },
+		}
+	}
+
+	t.Run("callback handler", func(t *testing.T) {
+		t.Parallel()
+
+		w := httptest.NewRecorder()
+		simbawebsocket.Handler(callbacks).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ws", nil))
+
+		// websocket.Accept already answered; nothing may be appended to its reply.
+		assert.Equal(t, http.StatusUpgradeRequired, w.Code)
+		assert.False(t, strings.Contains(w.Body.String(), `"reason"`), "problem body appended to upgrade error: %s", w.Body.String())
+		assert.False(t, strings.Contains(w.Body.String(), "{"), "JSON appended to upgrade error: %s", w.Body.String())
+	})
+
+	t.Run("authenticated callback handler", func(t *testing.T) {
+		t.Parallel()
+
+		authHandler := auth.BearerAuthType[string]{Handler: func(ctx context.Context, token string) (string, error) { return "user", nil }}
+		h := simbawebsocket.AuthHandler(func() simbawebsocket.AuthCallbacks[models.NoParams, string] {
+			return simbawebsocket.AuthCallbacks[models.NoParams, string]{
+				OnMessage: func(ctx context.Context, conn *simbawebsocket.Connection, data []byte, user string) error { return nil },
+			}
+		}, authHandler)
+
+		req := httptest.NewRequest(http.MethodGet, "/ws", nil)
+		req.Header.Set("Authorization", "Bearer tok")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusUpgradeRequired, w.Code)
+		assert.False(t, strings.Contains(w.Body.String(), "{"), "JSON appended to upgrade error: %s", w.Body.String())
 	})
 }

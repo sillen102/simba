@@ -14,10 +14,10 @@ import (
 type Application struct {
 
 	// ApplicationName is the name of the application
-	ApplicationName string `exhaustruct:"optional" yaml:"application-name" env:"APPLICATION_NAME" default:"Simba Application"`
+	ApplicationName string `yaml:"application-name" env:"APPLICATION_NAME" default:"Simba Application"` //exhaustruct:optional
 
 	// ApplicationVersion is the version of the application
-	ApplicationVersion string `exhaustruct:"optional" yaml:"application-version" env:"APPLICATION_VERSION" default:"0.1.0"`
+	ApplicationVersion string `yaml:"application-version" env:"APPLICATION_VERSION" default:"0.1.0"` //exhaustruct:optional
 
 	// Server is the HTTP server for the application
 	Server *http.Server
@@ -29,10 +29,10 @@ type Application struct {
 	Settings *settings.Simba
 
 	// telemetryProvider manages tracing and metrics via a pluggable interface
-	telemetryProvider TelemetryProvider `exhaustruct:"optional"`
+	telemetryProvider TelemetryProvider //exhaustruct:optional
 
 	// shutdownHooks are invoked during Stop to let optional modules clean up
-	shutdownHooks []func(context.Context) error `exhaustruct:"optional"`
+	shutdownHooks []func(context.Context) error //exhaustruct:optional
 }
 
 // Default returns a new [Application] application with default Simba.

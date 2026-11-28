@@ -104,14 +104,17 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 
 	// Add default error responses
 	operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
+		cu.ContentType = simbaErrors.ProblemContentType
 		cu.HTTPStatus = http.StatusBadRequest
 		cu.Description = "Request body contains invalid data"
 	})
 	operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
+		cu.ContentType = simbaErrors.ProblemContentType
 		cu.HTTPStatus = http.StatusUnprocessableEntity
 		cu.Description = "Request body could not be processed"
 	})
 	operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
+		cu.ContentType = simbaErrors.ProblemContentType
 		cu.HTTPStatus = http.StatusInternalServerError
 		cu.Description = "Unexpected error"
 	})
@@ -119,6 +122,7 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 	// Add custom error responses
 	for _, e := range info.Errors {
 		operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
+			cu.ContentType = simbaErrors.ProblemContentType
 			cu.HTTPStatus = e.Code
 			cu.Description = e.Message
 		})
@@ -173,10 +177,12 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 			operationContext.AddSecurity(authHandler.GetName())
 
 			operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
+				cu.ContentType = simbaErrors.ProblemContentType
 				cu.HTTPStatus = http.StatusUnauthorized
 				cu.Description = "Authorization failed"
 			})
 			operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
+				cu.ContentType = simbaErrors.ProblemContentType
 				cu.HTTPStatus = http.StatusForbidden
 				cu.Description = "Access denied"
 			})

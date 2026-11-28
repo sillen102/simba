@@ -34,13 +34,13 @@ type Error struct {
 // Info is the documentation extracted from a handler's source.
 // Fields that could not be determined from the source are left empty.
 type Info struct {
-	ID          string   `exhaustruct:"optional"`
-	Tags        []string `exhaustruct:"optional"`
-	Summary     string   `exhaustruct:"optional"`
-	Description string   `exhaustruct:"optional"`
-	StatusCode  int      `exhaustruct:"optional"`
-	Deprecated  bool     `exhaustruct:"optional"`
-	Errors      []Error  `exhaustruct:"optional"`
+	ID          string   //exhaustruct:optional
+	Tags        []string //exhaustruct:optional
+	Summary     string   //exhaustruct:optional
+	Description string   //exhaustruct:optional
+	StatusCode  int      //exhaustruct:optional
+	Deprecated  bool     //exhaustruct:optional
+	Errors      []Error  //exhaustruct:optional
 }
 
 // IsZero reports whether no documentation was found.

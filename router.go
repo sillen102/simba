@@ -7,6 +7,7 @@ import (
 
 	"github.com/sillen102/simba/mimetypes"
 	"github.com/sillen102/simba/settings"
+	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 )
@@ -96,8 +97,54 @@ func newRouter(requestSettings settings.Request, docsSettings settings.Docs) *Ro
 }
 
 // ServeHTTP implements the [http.Handler] interface for the [Router] type.
+//
+// Requests that match no route, or match a path with another method, get an RFC 9457 problem body
+// instead of the plain text replies of [http.ServeMux].
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	r.Mux.ServeHTTP(w, req)
+	handler, pattern := r.Mux.Handler(req)
+	if pattern != "" {
+		r.Mux.ServeHTTP(w, req)
+		return
+	}
+
+	// No pattern matched: the mux handler answers 404 or 405 (with an Allow header) as plain text.
+	// Run it against a recorder to learn which, then replace the body.
+	probe := &statusProbe{header: make(http.Header)}
+	handler.ServeHTTP(probe, req)
+
+	switch probe.status {
+	case http.StatusMethodNotAllowed:
+		if allow := probe.header.Get("Allow"); allow != "" {
+			w.Header().Set("Allow", allow)
+		}
+		_ = simbaErrors.WriteErrorResponse(w, simbaErrors.NewErrorResponse(
+			req, http.StatusMethodNotAllowed, simbaErrors.ReasonMethodNotAllowed, "method not allowed"))
+	case http.StatusNotFound:
+		_ = simbaErrors.WriteErrorResponse(w, simbaErrors.NewErrorResponse(
+			req, http.StatusNotFound, simbaErrors.ReasonNotFound, "resource not found"))
+	default:
+		// Not an error reply (for example a redirect): pass it through unchanged.
+		r.Mux.ServeHTTP(w, req)
+	}
+}
+
+// statusProbe captures the status and headers a handler writes and discards the body.
+type statusProbe struct {
+	header http.Header
+	status int
+}
+
+func (p *statusProbe) Header() http.Header { return p.header }
+func (p *statusProbe) Write(b []byte) (int, error) {
+	if p.status == 0 {
+		p.status = http.StatusOK
+	}
+	return len(b), nil
+}
+func (p *statusProbe) WriteHeader(status int) {
+	if p.status == 0 {
+		p.status = status
+	}
 }
 
 // Use registers a middleware handler.
