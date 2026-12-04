@@ -1,12 +1,16 @@
 package simbaOpenapi
 
 import (
+	"encoding/json/v2"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
 	"github.com/swaggest/jsonschema-go"
 	"github.com/swaggest/openapi-go/openapi31"
+
+	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 )
 
 const MIN = "min"
@@ -194,4 +198,57 @@ func parseTagFloat(v string, propertyName string) (float64, error) {
 	}
 
 	return value, nil
+}
+
+// rejectUnknownFields returns a reflect option that sets additionalProperties: false on the struct
+// schemas reachable from the request bodies of routeInfos.
+//
+// The struct types are collected up front because a type used both as a request and a response body
+// shares one component schema, and the first operation to reflect it decides its content. Deciding by
+// type keeps the document independent of route order; such a shared schema is closed in responses too,
+// which is accurate, since encoding a struct never emits members it does not declare.
+func rejectUnknownFields(routeInfos []openapiModels.RouteInfo) func(*jsonschema.ReflectContext) {
+	strict := map[reflect.Type]bool{}
+	collect := jsonschema.InterceptSchema(func(params jsonschema.InterceptSchemaParams) (bool, error) {
+		if t, ok := closableStruct(params); ok {
+			strict[t] = true
+		}
+		return false, nil
+	})
+
+	var r jsonschema.Reflector
+	for _, routeInfo := range routeInfos {
+		if routeInfo.ReqBody != nil {
+			// ponytail: a schema the collect pass cannot reflect also fails in the real pass, which reports it.
+			_, _ = r.Reflect(routeInfo.ReqBody, collect)
+		}
+	}
+
+	return jsonschema.InterceptSchema(func(params jsonschema.InterceptSchemaParams) (bool, error) {
+		if t, ok := closableStruct(params); ok && strict[t] && params.Schema.AdditionalProperties == nil {
+			params.Schema.WithAdditionalProperties(jsonschema.SchemaOrBool{TypeBoolean: new(false)})
+		}
+		return false, nil
+	})
+}
+
+// closableStruct reports the struct type of an object schema whose members the JSON decoder checks,
+// that is a struct without its own JSON unmarshaler.
+func closableStruct(params jsonschema.InterceptSchemaParams) (reflect.Type, bool) {
+	if !params.Processed || !params.Value.IsValid() || !params.Schema.HasType(jsonschema.Object) {
+		return nil, false
+	}
+
+	t := params.Value.Type()
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	if t.Kind() != reflect.Struct ||
+		reflect.PointerTo(t).Implements(reflect.TypeFor[json.Unmarshaler]()) ||
+		reflect.PointerTo(t).Implements(reflect.TypeFor[json.UnmarshalerFrom]()) {
+		return nil, false
+	}
+
+	return t, true
 }

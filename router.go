@@ -65,6 +65,9 @@ func (r *Router) GenerateOpenAPIDocumentation(ctx context.Context, title, versio
 }
 
 func newRouter(requestSettings settings.Request, docsSettings settings.Docs) *Router {
+	openAPIGenerator := simbaOpenapi.NewOpenAPIGenerator()
+	openAPIGenerator.RejectUnknownFields = !requestSettings.AllowUnknownFields
+
 	router := &Router{
 		Mux: http.NewServeMux(),
 		middleware: []func(http.Handler) http.Handler{
@@ -83,7 +86,7 @@ func newRouter(requestSettings settings.Request, docsSettings settings.Docs) *Ro
 		schema:                 nil,
 		openAPIEndpointMounted: false,
 		docsEndpointsMounted:   false,
-		openAPIGenerator:       simbaOpenapi.NewOpenAPIGenerator(),
+		openAPIGenerator:       openAPIGenerator,
 	}
 
 	if docsSettings.GenerateOpenAPIDocs {
