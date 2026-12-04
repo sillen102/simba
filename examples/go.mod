@@ -8,6 +8,8 @@ replace github.com/sillen102/simba/models => ../models
 
 replace github.com/sillen102/simba/telemetry => ../telemetry
 
+replace github.com/sillen102/simba/websocket => ../websocket
+
 require (
 	github.com/google/uuid v1.6.0
 	github.com/sillen102/simba v0.30.2-dev
