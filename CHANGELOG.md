@@ -36,3 +36,8 @@ No other status changes.
 - `simbaErrors.Reason*` constants, `simbaErrors.DefaultDetail` and `simbaErrors.ProblemContentType`.
 - `validation.ValidationErrors`.
 - `simbaErrors.SetProblemTypeBase`, `settings.WithProblemTypeBase` and the `SIMBA_REQUEST_PROBLEM_TYPE_BASE` environment variable to send a per-reason problem type URI in `type` (the reason is appended to the base). The default stays `about:blank`.
+- `simbaOpenapi.OpenAPIGenerator.RejectUnknownFields`.
+
+### Fixed
+
+- With `AllowUnknownFields` set to false, the generated OpenAPI document now declares `additionalProperties: false` on request body struct schemas and the structs nested in them, matching the 422 the runtime answers for an unknown field. A schema shared with a response body is closed there too. An explicit `additionalProperties` tag on the struct is kept. Documents generated with the default settings do not change.

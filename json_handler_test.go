@@ -390,6 +390,156 @@ func TestReadJson_DisallowUnknownFields(t *testing.T) {
 	assert.Equal(t, 0, len(errorResponse.Errors))
 }
 
+type StrictAddress struct {
+	Street string `json:"street"`
+}
+
+type StrictBody struct {
+	Name    string            `json:"name"`
+	Address StrictAddress     `json:"address"`
+	Labels  map[string]string `json:"labels"`
+}
+
+type StrictOptOutBody struct {
+	_    struct{} `additionalProperties:"true"`
+	Name string   `json:"name"`
+}
+
+type StrictResponse struct {
+	ID string `json:"id"`
+}
+
+func strictBodyHandler(_ context.Context, _ *models.Request[StrictBody, models.NoParams]) (*models.Response[StrictResponse], error) {
+	return &models.Response[StrictResponse]{Status: http.StatusOK}, nil
+}
+
+func strictAuthBodyHandler(_ context.Context, _ *models.Request[StrictBody, models.NoParams], _ *simbaTest.User) (*models.Response[StrictResponse], error) {
+	return &models.Response[StrictResponse]{Status: http.StatusOK}, nil
+}
+
+func strictOptOutHandler(_ context.Context, _ *models.Request[StrictOptOutBody, models.NoParams]) (*models.Response[models.NoBody], error) {
+	return &models.Response[models.NoBody]{Status: http.StatusNoContent}, nil
+}
+
+func strictReturnsAddressHandler(_ context.Context, _ *models.Request[models.NoBody, models.NoParams]) (*models.Response[StrictAddress], error) {
+	return &models.Response[StrictAddress]{Status: http.StatusOK}, nil
+}
+
+func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name               string
+		allowUnknownFields bool
+		register           func(r *simba.Router)
+		schema             string // component name
+		property           string // property of the component to check; empty checks the component itself
+		expected           any    // additionalProperties value; nil means the keyword is absent
+	}{
+		{
+			name:               "default settings leave request body open",
+			allowUnknownFields: true,
+			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			schema:             "SimbaTestStrictBody",
+			expected:           nil,
+		},
+		{
+			name:               "JsonHandler request body is closed",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			schema:             "SimbaTestStrictBody",
+			expected:           false,
+		},
+		{
+			name:               "AuthJsonHandler request body is closed",
+			allowUnknownFields: false,
+			register: func(r *simba.Router) {
+				r.POST("/strict", simba.AuthJsonHandler(strictAuthBodyHandler, simbaTest.BasicAuthAuthenticationHandler))
+			},
+			schema:   "SimbaTestStrictBody",
+			expected: false,
+		},
+		{
+			name:               "nested struct in request body is closed",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			schema:             "SimbaTestStrictAddress",
+			expected:           false,
+		},
+		{
+			name:               "map property keeps its value schema",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			schema:             "SimbaTestStrictBody",
+			property:           "labels",
+			expected:           map[string]any{"type": "string"},
+		},
+		{
+			name:               "explicit additionalProperties tag wins",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.POST("/opt-out", simba.JsonHandler(strictOptOutHandler)) },
+			schema:             "SimbaTestStrictOptOutBody",
+			expected:           true,
+		},
+		{
+			name:               "response-only body is left open",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			schema:             "SimbaTestStrictResponse",
+			expected:           nil,
+		},
+		{
+			name:               "error response is left open",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			schema:             "SimbaErrorsErrorResponse",
+			expected:           nil,
+		},
+		{
+			name:               "type used as response before request is still closed",
+			allowUnknownFields: false,
+			register: func(r *simba.Router) {
+				r.GET("/address", simba.JsonHandler(strictReturnsAddressHandler))
+				r.POST("/strict", simba.JsonHandler(strictBodyHandler))
+			},
+			schema:   "SimbaTestStrictAddress",
+			expected: false,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, &slog.HandlerOptions{}))
+			app := simba.New(settings.WithLogger(logger), settings.WithAllowUnknownFields(tc.allowUnknownFields))
+			tc.register(app.Router)
+			assert.NoError(t, app.Router.GenerateOpenAPIDocumentation(t.Context(), "test", "1.0.0"))
+
+			w := httptest.NewRecorder()
+			app.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, app.Settings.Docs.OpenAPIFilePath, nil))
+			assert.Equal(t, http.StatusOK, w.Code)
+
+			var doc struct {
+				Components struct {
+					Schemas map[string]map[string]any `json:"schemas"`
+				} `json:"components"`
+			}
+			assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &doc))
+
+			schema, ok := doc.Components.Schemas[tc.schema]
+			assert.True(t, ok, "schema %s not found", tc.schema)
+			if tc.property != "" {
+				properties, _ := schema["properties"].(map[string]any)
+				schema, _ = properties[tc.property].(map[string]any)
+				assert.NotNil(t, schema, "property %s not found", tc.property)
+			}
+
+			assert.Equal(t, tc.expected, schema["additionalProperties"])
+		})
+	}
+}
+
 type DefaultBody struct {
 	Name   string  `json:"name"`
 	Age    int     `json:"age" default:"42"`

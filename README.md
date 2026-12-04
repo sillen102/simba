@@ -496,6 +496,8 @@ func getUser(...) {...}
 ```
 For details, see [swaggest/openapi-go](https://github.com/swaggest/openapi-go). You do not need or use Swagger tags within Simba.
 
+With `settings.WithAllowUnknownFields(false)`, request bodies with unknown fields are rejected, and the request body schemas (and the structs nested in them) declare `additionalProperties: false`. To keep one struct open in the document, add ``_ struct{} `additionalProperties:"true"` `` to it.
+
 ### Production Builds (Distroless / Scratch Images)
 
 By default Simba reads handler comments from your source files at startup, which requires the sources and the Go toolchain at runtime. For images without them (distroless, scratch), generate the documentation at build time with `simba-docgen`. It writes a `simba_docs_gen.go` file into each package containing handlers, which registers the documentation when the binary starts.

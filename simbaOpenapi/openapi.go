@@ -27,11 +27,17 @@ import (
 
 type OpenAPIGenerator struct {
 	fileCache *fileCache
+
+	// RejectUnknownFields marks the struct schemas of request bodies, and the structs nested in them,
+	// with additionalProperties: false. Set it when unknown request body fields are rejected
+	// (settings.Request.AllowUnknownFields is false) so the document matches the runtime.
+	RejectUnknownFields bool
 }
 
 func NewOpenAPIGenerator() *OpenAPIGenerator {
 	return &OpenAPIGenerator{
-		fileCache: newFileCache(),
+		fileCache:           newFileCache(),
+		RejectUnknownFields: false,
 	}
 }
 
@@ -40,6 +46,10 @@ func (g *OpenAPIGenerator) GenerateDocumentation(ctx context.Context, title stri
 	reflector, err := GetReflector()
 	if err != nil {
 		return nil, fmt.Errorf("failed to create OpenAPI reflector: %w", err)
+	}
+
+	if g.RejectUnknownFields {
+		reflector.DefaultOptions = append(reflector.DefaultOptions, rejectUnknownFields(routeInfos))
 	}
 
 	reflector.SpecEns().Info.Title = title

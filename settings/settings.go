@@ -51,9 +51,10 @@ type Server struct {
 // Request holds the Simba for the Request processing.
 type Request struct {
 
-	// AllowUnknownFields will set the behavior for unknown fields in the Request body,
-	// resulting in a 400 Bad Request response if a field is present that cannot be
-	// mapped to the model struct.
+	// AllowUnknownFields will set the behavior for unknown fields in the Request body.
+	// When false, a field that cannot be mapped to the model struct results in a
+	// 422 Unprocessable Entity response, and the generated OpenAPI request body
+	// schemas declare additionalProperties: false.
 	AllowUnknownFields bool `yaml:"allow-unknown-fields" env:"SIMBA_REQUEST_ALLOW_UNKNOWN_FIELDS" default:"true"`
 
 	// LogRequestBody will determine if the Request body will be logged
