@@ -13,7 +13,7 @@ require (
 	github.com/sillen102/simba v0.30.2-dev
 	github.com/sillen102/simba/models v0.30.0-dev.7
 	github.com/sillen102/simba/telemetry v0.0.0
-	github.com/sillen102/simba/websocket v0.30.0
+	github.com/sillen102/simba/websocket v0.32.1
 	github.com/swaggest/openapi-go v0.2.61
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/metric v1.47.0
