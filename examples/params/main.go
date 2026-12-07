@@ -69,6 +69,6 @@ func handler(ctx context.Context, req *models.Request[RequestBody, Params]) (*mo
 func main() {
 	app := simba.Default()
 	app.Settings.Server.Port = 9999
-	app.Router.POST("/params/{id}", simba.JsonHandler(handler))
+	app.Router.POST("/params/{id}", simba.Handle(handler))
 	app.Start()
 }

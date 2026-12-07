@@ -16,7 +16,7 @@ func TestNew(t *testing.T) {
 	app := simbaTest.New()
 
 	// Add a test route
-	app.Router.GET("/test", simba.JsonHandler(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[[]byte], error) {
+	app.Router.GET("/test", simba.Handle(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[[]byte], error) {
 		return &models.Response[[]byte]{Status: http.StatusOK, Body: []byte("test response")}, nil
 	}))
 
@@ -34,7 +34,7 @@ func TestDefault(t *testing.T) {
 	app := simbaTest.Default()
 
 	// Add a test route
-	app.Router.GET("/test", simba.JsonHandler(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[[]byte], error) {
+	app.Router.GET("/test", simba.Handle(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[[]byte], error) {
 		return &models.Response[[]byte]{Status: http.StatusOK, Body: []byte("test response")}, nil
 	}))
 

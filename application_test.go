@@ -22,7 +22,7 @@ func TestDefaultApplication(t *testing.T) {
 	}
 
 	app := simba.Default()
-	app.Router.GET("/test", simba.JsonHandler(handler))
+	app.Router.GET("/test", simba.Handle(handler))
 
 	t.Run("creates default application", func(t *testing.T) {
 		assert.Assert(t, app != nil)

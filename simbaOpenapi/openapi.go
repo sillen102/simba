@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -112,31 +113,10 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 		cu.ContentType = routeInfo.Produces
 	})
 
-	// Add default error responses
-	operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
-		cu.ContentType = simbaErrors.ProblemContentType
-		cu.HTTPStatus = http.StatusBadRequest
-		cu.Description = "Request body contains invalid data"
-	})
-	operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
-		cu.ContentType = simbaErrors.ProblemContentType
-		cu.HTTPStatus = http.StatusUnprocessableEntity
-		cu.Description = "Request body could not be processed"
-	})
-	operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
-		cu.ContentType = simbaErrors.ProblemContentType
-		cu.HTTPStatus = http.StatusInternalServerError
-		cu.Description = "Unexpected error"
-	})
-
-	// Add custom error responses
-	for _, e := range info.Errors {
-		operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
-			cu.ContentType = simbaErrors.ProblemContentType
-			cu.HTTPStatus = e.Code
-			cu.Description = e.Message
-		})
-	}
+	responses := errorResponses{}
+	responses.addDefault(http.StatusBadRequest, "Request body contains invalid data")
+	responses.addDefault(http.StatusUnprocessableEntity, "Request body could not be processed")
+	responses.addDefault(http.StatusInternalServerError, "Unexpected error")
 
 	// Add security if authenticated route
 	if routeInfo.AuthHandler != nil {
@@ -186,18 +166,20 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 
 			operationContext.AddSecurity(authHandler.GetName())
 
-			operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
-				cu.ContentType = simbaErrors.ProblemContentType
-				cu.HTTPStatus = http.StatusUnauthorized
-				cu.Description = "Authorization failed"
-			})
-			operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
-				cu.ContentType = simbaErrors.ProblemContentType
-				cu.HTTPStatus = http.StatusForbidden
-				cu.Description = "Access denied"
-			})
+			responses.addDefault(http.StatusUnauthorized, "Authorization failed")
+			responses.addDefault(http.StatusForbidden, "Access denied")
 		}
 	}
+
+	for _, e := range info.Errors {
+		responses.addDeclared(e.Code, e.Message, "")
+	}
+	declared := append(errorDocsFromSignature(routeInfo.Handler), routeInfo.Errors...)
+	slices.SortStableFunc(declared, func(a, b simbaErrors.ErrorDoc) int { return strings.Compare(a.Reason, b.Reason) })
+	for _, e := range declared {
+		responses.addDeclared(e.Status, e.Detail, e.Reason)
+	}
+	responses.addTo(operationContext)
 
 	err = reflector.AddOperation(operationContext)
 	if err != nil {

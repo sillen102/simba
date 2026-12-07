@@ -2,7 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- Handlers can return a concrete error type instead of `error`: `func(ctx, req) (*models.Response[T], GetUserError)` (value or pointer). When that type implements `simbaErrors.ErrorDocProvider`, the OpenAPI generator reads its `ErrorDocs()` from the handler signature (called on the zero value; for pointer types, on a pointer to a zero value). A zero error value (nil pointer, zero struct) means success.
+- Documented failures (from the handler error type, or `openapiModels.RouteInfo.Errors`) get one response per status, a description joining the details with `; ` and one named example per reason (`simbaErrors.ErrorDoc`, `simbaErrors.ErrorDocProvider`, `openapiModels.RouteInfo.Errors`). Declared statuses replace the default responses, `@Error` comments merge into them.
+
+### Changed
+
+- Behaviour change for wrapped errors: `WriteError` finds the status code with `errors.As` anywhere in the chain, so `fmt.Errorf("x: %w", err)` keeps the inner error's status instead of answering 500.
+
 ### ⚠ BREAKING CHANGES
+
+- The six handler constructors are replaced by two: `simba.Handle(fn)` and `simba.HandleWithAuth(fn, authHandler)`. The request body type picks how the body is read: `io.ReadCloser` is the raw body, `*multipart.Reader` a multipart reader, anything else is decoded from JSON.
+  - `JsonHandler`, `MultipartHandler`, `RawBodyHandler` → `Handle`; `AuthJsonHandler`, `AuthMultipartHandler`, `AuthRawBodyHandler` → `HandleWithAuth`.
+  - The exported `JsonHandlerFunc`, `AuthenticatedJsonHandlerFunc`, `MultipartHandlerFunc`, `AuthenticatedMultipartHandlerFunc`, `RawBodyHandlerFunc` and `AuthenticatedRawBodyHandlerFunc` types are removed.
+  - `models.MultipartRequest[P]` is removed: use `models.Request[*multipart.Reader, P]` and read `req.Body` instead of `req.Reader`.
 
 All error responses are now RFC 9457 problem details served as `application/problem+json`. Clients and tooling that read the old body or match on `application/json` for errors must be updated.
 

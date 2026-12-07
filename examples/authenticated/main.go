@@ -77,6 +77,6 @@ func main() {
 	// the app will use the authFunc to authenticate and retrieve the user
 	// for each request that uses the AuthJsonHandler and pass it to the handler
 	app := simba.Default()
-	app.Router.GET("/users/{userId}", simba.AuthJsonHandler(authenticatedHandler, authHandler))
+	app.Router.GET("/users/{userId}", simba.HandleWithAuth(authenticatedHandler, authHandler))
 	app.Start()
 }

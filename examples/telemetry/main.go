@@ -274,9 +274,9 @@ func main() {
 	}
 
 	// Register routes
-	app.Router.POST("/users", simba.JsonHandler(createUserHandler))
-	app.Router.GET("/users/{id}", simba.JsonHandler(getUserHandler))
-	app.Router.GET("/metrics-demo", simba.JsonHandler(metricsDemoHandler))
+	app.Router.POST("/users", simba.Handle(createUserHandler))
+	app.Router.GET("/users/{id}", simba.Handle(getUserHandler))
+	app.Router.GET("/metrics-demo", simba.Handle(metricsDemoHandler))
 
 	app.Start()
 }

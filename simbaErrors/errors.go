@@ -31,6 +31,32 @@ const DefaultDetail = "an unexpected error occurred"
 // ProblemContentType is the media type of every error response.
 const ProblemContentType = "application/problem+json"
 
+// ErrorDoc is one documented failure of a handler.
+type ErrorDoc struct {
+	Status int
+	Reason string
+	Detail string
+}
+
+// ErrorDocProvider lists the failures a handler can return.
+type ErrorDocProvider interface {
+	ErrorDocs() []ErrorDoc
+}
+
+// Example returns the problem body of the documented failure with a fixed timestamp, so a generated spec is byte-stable.
+func (d ErrorDoc) Example() *ErrorResponse {
+	return &ErrorResponse{
+		Type:      problemType(d.Reason),
+		Title:     http.StatusText(d.Status),
+		Status:    d.Status,
+		Detail:    d.Detail,
+		Reason:    d.Reason,
+		Timestamp: time.Unix(0, 0).UTC(),
+		TraceID:   "",
+		Errors:    nil,
+	}
+}
+
 type StatusCodeProvider interface {
 	StatusCode() int
 }
@@ -192,7 +218,7 @@ func WriteErrorResponse(w http.ResponseWriter, resp *ErrorResponse) error {
 // WriteError writes err as a problem details response. It logs the full error at error level, but the body only
 // contains client-safe members.
 //
-// status: [StatusCodeProvider] / [SimbaError], else 500.
+// status: [SimbaError], else [StatusCodeProvider] anywhere in the chain, else 500.
 // reason: [ErrorCodeProvider] anywhere in the chain, else the reason set with [SimbaError.WithReason], else the status text without spaces.
 // detail: [PublicMessageProvider] anywhere in the chain, else the [SimbaError] public message, else a fixed text. Never err.Error().
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
@@ -202,8 +228,11 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if simbaErr, ok := errors.AsType[*SimbaError](err); ok && simbaErr != nil {
 		statusCode = simbaErr.StatusCode()
 		details = simbaErr.Details()
-	} else if statusCoder, ok := err.(StatusCodeProvider); ok {
-		statusCode = statusCoder.StatusCode()
+	} else {
+		var statusCoder StatusCodeProvider
+		if errors.As(err, &statusCoder) {
+			statusCode = statusCoder.StatusCode()
+		}
 	}
 	if details == nil {
 		var detailProvider DetailProvider

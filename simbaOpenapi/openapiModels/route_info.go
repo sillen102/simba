@@ -1,5 +1,7 @@
 package openapiModels
 
+import "github.com/sillen102/simba/simbaErrors"
+
 // RouteInfo stores type information about a route.
 type RouteInfo struct {
 	Method      string
@@ -12,4 +14,5 @@ type RouteInfo struct {
 	Handler     any
 	AuthModel   any
 	AuthHandler any
+	Errors      []simbaErrors.ErrorDoc
 }

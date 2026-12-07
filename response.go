@@ -3,6 +3,7 @@ package simba
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 
 	"github.com/sillen102/simba/logging"
 	"github.com/sillen102/simba/models"
@@ -14,6 +15,11 @@ import (
 //  2. Response headers and cookies
 //  3. Response compression
 //  4. Response specific test cases (such as 204 when body is nil and status is 0)
+
+// isZero reports whether a handler returned no error: a nil pointer or interface, or the zero value of a value type.
+func isZero[E error](err E) bool {
+	return reflect.ValueOf(&err).Elem().IsZero()
+}
 
 // writeResponse writes the response to the client.
 func writeResponse[ResponseBody any](w http.ResponseWriter, r *http.Request, resp *models.Response[ResponseBody], err error) {

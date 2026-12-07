@@ -37,6 +37,6 @@ func main() {
 			next.ServeHTTP(w, r)
 		})
 	})
-	app.Router.POST("/users", simba.JsonHandler(handler))
+	app.Router.POST("/users", simba.Handle(handler))
 	app.Start()
 }

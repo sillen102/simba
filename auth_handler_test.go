@@ -14,7 +14,7 @@ func TestBasicAuth(t *testing.T) {
 	t.Parallel()
 
 	app := simba.Default()
-	app.Router.POST("/test", simba.AuthJsonHandler(simbaTest.BasicAuthHandler, simbaTest.BasicAuthAuthenticationHandler))
+	app.Router.POST("/test", simba.HandleWithAuth(simbaTest.BasicAuthHandler, simbaTest.BasicAuthAuthenticationHandler))
 
 	testCases := []struct {
 		name           string
@@ -60,7 +60,7 @@ func TestApiKeyAuth(t *testing.T) {
 	t.Parallel()
 
 	app := simba.Default()
-	app.Router.POST("/test", simba.AuthJsonHandler(simbaTest.ApiKeyAuthHandler, simbaTest.ApiKeyAuthAuthenticationHandler))
+	app.Router.POST("/test", simba.HandleWithAuth(simbaTest.ApiKeyAuthHandler, simbaTest.ApiKeyAuthAuthenticationHandler))
 
 	testCases := []struct {
 		name           string
@@ -102,7 +102,7 @@ func TestBearerTokenAuthHandler(t *testing.T) {
 	t.Parallel()
 
 	app := simba.Default()
-	app.Router.POST("/test", simba.AuthJsonHandler(simbaTest.BearerTokenAuthHandler, simbaTest.BearerAuthAuthenticationHandler))
+	app.Router.POST("/test", simba.HandleWithAuth(simbaTest.BearerTokenAuthHandler, simbaTest.BearerAuthAuthenticationHandler))
 
 	testCases := []struct {
 		name           string
@@ -144,7 +144,7 @@ func TestSessionCookieAuthHandler(t *testing.T) {
 	t.Parallel()
 
 	app := simba.Default()
-	app.Router.POST("/test", simba.AuthJsonHandler(simbaTest.SessionCookieAuthHandler, simbaTest.SessionCookieAuthAuthenticationHandler))
+	app.Router.POST("/test", simba.HandleWithAuth(simbaTest.SessionCookieAuthHandler, simbaTest.SessionCookieAuthAuthenticationHandler))
 
 	testCases := []struct {
 		name           string

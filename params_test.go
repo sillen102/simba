@@ -96,7 +96,7 @@ func TestParamParsing(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simbaTest.New()
-		app.Router.GET("/test/{uuid}/{id}/{slug}", simba.JsonHandler(handler))
+		app.Router.GET("/test/{uuid}/{id}/{slug}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -117,7 +117,7 @@ func TestParamParsing(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simbaTest.New()
-		app.Router.GET("/test/{uuid}/{id}/{slug}", simba.JsonHandler(handler))
+		app.Router.GET("/test/{uuid}/{id}/{slug}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -142,7 +142,7 @@ func TestParamParsing(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simbaTest.New()
-		app.Router.GET("/test/{uuid}", simba.JsonHandler(handler))
+		app.Router.GET("/test/{uuid}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -174,7 +174,7 @@ func TestDefaultValues(t *testing.T) {
 	w := httptest.NewRecorder()
 
 	app := simba.New()
-	app.Router.GET("/test", simba.JsonHandler(handler))
+	app.Router.GET("/test", simba.Handle(handler))
 	app.Router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusNoContent, w.Code)
@@ -233,7 +233,7 @@ func TestUUIDParameters(t *testing.T) {
 			w := httptest.NewRecorder()
 
 			app := simba.New()
-			app.Router.GET("/test/{id}", simba.JsonHandler(handler))
+			app.Router.GET("/test/{id}", simba.Handle(handler))
 			app.Router.ServeHTTP(w, req)
 
 			assert.Equal(t, http.StatusBadRequest, w.Code)
@@ -265,7 +265,7 @@ func TestFloatParameters(t *testing.T) {
 	w := httptest.NewRecorder()
 
 	app := simba.New()
-	app.Router.GET("/test/{id}", simba.JsonHandler(handler))
+	app.Router.GET("/test/{id}", simba.Handle(handler))
 	app.Router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
@@ -338,7 +338,7 @@ func TestInvalidParameterTypes(t *testing.T) {
 	}
 
 	app := simba.New()
-	app.Router.GET("/test/{id}", simba.JsonHandler(handler))
+	app.Router.GET("/test/{id}", simba.Handle(handler))
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -383,7 +383,7 @@ func TestTimeParameters(t *testing.T) {
 	w := httptest.NewRecorder()
 
 	app := simba.New()
-	app.Router.GET("/test", simba.JsonHandler(handler))
+	app.Router.GET("/test", simba.Handle(handler))
 	app.Router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -425,7 +425,7 @@ func TestPointerQueryParameters(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.GET("/test", simba.JsonHandler(handler))
+		app.Router.GET("/test", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -445,7 +445,7 @@ func TestPointerQueryParameters(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.GET("/test", simba.JsonHandler(handler))
+		app.Router.GET("/test", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -487,7 +487,7 @@ func TestTextUnmarshalerParameters(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.GET("/test", simba.JsonHandler(handler))
+		app.Router.GET("/test", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -499,7 +499,7 @@ func TestTextUnmarshalerParameters(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.GET("/test", simba.JsonHandler(handler))
+		app.Router.GET("/test", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
@@ -527,7 +527,7 @@ func TestCookieParams(t *testing.T) {
 	}
 
 	app := simba.New()
-	app.Router.GET("/test", simba.JsonHandler(handler))
+	app.Router.GET("/test", simba.Handle(handler))
 
 	testCases := []struct {
 		name           string

@@ -53,7 +53,7 @@ func TestJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.JsonHandler(handler))
+		app.Router.POST("/test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -79,7 +79,7 @@ func TestJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.JsonHandler(handler))
+		app.Router.POST("/test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -106,7 +106,7 @@ func TestJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test", simba.JsonHandler(handler))
+		app.Router.POST("/test", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -132,7 +132,7 @@ func TestJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.JsonHandler(handler))
+		app.Router.POST("/test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -154,7 +154,7 @@ func TestJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.JsonHandler(handler))
+		app.Router.POST("/test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -222,7 +222,7 @@ func TestHandlerErrors(t *testing.T) {
 			w := httptest.NewRecorder()
 
 			app := simba.New()
-			app.Router.POST("/test", simba.JsonHandler(handler))
+			app.Router.POST("/test", simba.Handle(handler))
 			app.Router.ServeHTTP(w, req)
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
@@ -298,7 +298,7 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.AuthJsonHandler(handler, authHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, authHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -321,7 +321,7 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.AuthJsonHandler(handler, errorAuthHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, errorAuthHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
@@ -345,7 +345,7 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.AuthJsonHandler(handler, customErrorAuthHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, customErrorAuthHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusForbidden, w.Code)
@@ -376,7 +376,7 @@ func TestReadJson_DisallowUnknownFields(t *testing.T) {
 	logBuffer := &bytes.Buffer{}
 	logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 	app := simba.New(settings.WithLogger(logger), settings.WithAllowUnknownFields(false))
-	app.Router.POST("/test", simba.JsonHandler(handler))
+	app.Router.POST("/test", simba.Handle(handler))
 	app.Router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
@@ -439,14 +439,14 @@ func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
 		{
 			name:               "default settings leave request body open",
 			allowUnknownFields: true,
-			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			register:           func(r *simba.Router) { r.POST("/strict", simba.Handle(strictBodyHandler)) },
 			schema:             "SimbaTestStrictBody",
 			expected:           nil,
 		},
 		{
 			name:               "JsonHandler request body is closed",
 			allowUnknownFields: false,
-			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			register:           func(r *simba.Router) { r.POST("/strict", simba.Handle(strictBodyHandler)) },
 			schema:             "SimbaTestStrictBody",
 			expected:           false,
 		},
@@ -454,7 +454,7 @@ func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
 			name:               "AuthJsonHandler request body is closed",
 			allowUnknownFields: false,
 			register: func(r *simba.Router) {
-				r.POST("/strict", simba.AuthJsonHandler(strictAuthBodyHandler, simbaTest.BasicAuthAuthenticationHandler))
+				r.POST("/strict", simba.HandleWithAuth(strictAuthBodyHandler, simbaTest.BasicAuthAuthenticationHandler))
 			},
 			schema:   "SimbaTestStrictBody",
 			expected: false,
@@ -462,14 +462,14 @@ func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
 		{
 			name:               "nested struct in request body is closed",
 			allowUnknownFields: false,
-			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			register:           func(r *simba.Router) { r.POST("/strict", simba.Handle(strictBodyHandler)) },
 			schema:             "SimbaTestStrictAddress",
 			expected:           false,
 		},
 		{
 			name:               "map property keeps its value schema",
 			allowUnknownFields: false,
-			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			register:           func(r *simba.Router) { r.POST("/strict", simba.Handle(strictBodyHandler)) },
 			schema:             "SimbaTestStrictBody",
 			property:           "labels",
 			expected:           map[string]any{"type": "string"},
@@ -477,21 +477,21 @@ func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
 		{
 			name:               "explicit additionalProperties tag wins",
 			allowUnknownFields: false,
-			register:           func(r *simba.Router) { r.POST("/opt-out", simba.JsonHandler(strictOptOutHandler)) },
+			register:           func(r *simba.Router) { r.POST("/opt-out", simba.Handle(strictOptOutHandler)) },
 			schema:             "SimbaTestStrictOptOutBody",
 			expected:           true,
 		},
 		{
 			name:               "response-only body is left open",
 			allowUnknownFields: false,
-			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			register:           func(r *simba.Router) { r.POST("/strict", simba.Handle(strictBodyHandler)) },
 			schema:             "SimbaTestStrictResponse",
 			expected:           nil,
 		},
 		{
 			name:               "error response is left open",
 			allowUnknownFields: false,
-			register:           func(r *simba.Router) { r.POST("/strict", simba.JsonHandler(strictBodyHandler)) },
+			register:           func(r *simba.Router) { r.POST("/strict", simba.Handle(strictBodyHandler)) },
 			schema:             "SimbaErrorsErrorResponse",
 			expected:           nil,
 		},
@@ -499,8 +499,8 @@ func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
 			name:               "type used as response before request is still closed",
 			allowUnknownFields: false,
 			register: func(r *simba.Router) {
-				r.GET("/address", simba.JsonHandler(strictReturnsAddressHandler))
-				r.POST("/strict", simba.JsonHandler(strictBodyHandler))
+				r.GET("/address", simba.Handle(strictReturnsAddressHandler))
+				r.POST("/strict", simba.Handle(strictBodyHandler))
 			},
 			schema:   "SimbaTestStrictAddress",
 			expected: false,
@@ -568,7 +568,7 @@ func TestDefaultValuesOnRequestBody(t *testing.T) {
 	logBuffer := &bytes.Buffer{}
 	logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 	app := simba.New(settings.WithLogger(logger))
-	app.Router.POST("/test-default-body", simba.JsonHandler(handler))
+	app.Router.POST("/test-default-body", simba.Handle(handler))
 	app.Router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)

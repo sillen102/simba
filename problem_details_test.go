@@ -39,32 +39,32 @@ type problemKind struct {
 func problemKinds() []problemKind {
 	return []problemKind{
 		{name: "json", json: true, mount: func(app *simba.Application, handlerErr error, _ auth.Handler[*simbaTest.User]) {
-			app.Router.POST("/t/{id}", simba.JsonHandler(func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params]) (*models.Response[models.NoBody], error) {
+			app.Router.POST("/t/{id}", simba.Handle(func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params]) (*models.Response[models.NoBody], error) {
 				return nil, handlerErr
 			}))
 		}},
 		{name: "auth json", json: true, authed: true, mount: func(app *simba.Application, handlerErr error, ah auth.Handler[*simbaTest.User]) {
-			app.Router.POST("/t/{id}", simba.AuthJsonHandler(func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params], u *simbaTest.User) (*models.Response[models.NoBody], error) {
+			app.Router.POST("/t/{id}", simba.HandleWithAuth(func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params], u *simbaTest.User) (*models.Response[models.NoBody], error) {
 				return nil, handlerErr
 			}, ah))
 		}},
 		{name: "multipart", multipart: true, mount: func(app *simba.Application, handlerErr error, _ auth.Handler[*simbaTest.User]) {
-			app.Router.POST("/t/{id}", simba.MultipartHandler(func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params]) (*models.Response[models.NoBody], error) {
+			app.Router.POST("/t/{id}", simba.Handle(func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params]) (*models.Response[models.NoBody], error) {
 				return nil, handlerErr
 			}))
 		}},
 		{name: "auth multipart", multipart: true, authed: true, mount: func(app *simba.Application, handlerErr error, ah auth.Handler[*simbaTest.User]) {
-			app.Router.POST("/t/{id}", simba.AuthMultipartHandler(func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params], u *simbaTest.User) (*models.Response[models.NoBody], error) {
+			app.Router.POST("/t/{id}", simba.HandleWithAuth(func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params], u *simbaTest.User) (*models.Response[models.NoBody], error) {
 				return nil, handlerErr
 			}, ah))
 		}},
 		{name: "raw body", mount: func(app *simba.Application, handlerErr error, _ auth.Handler[*simbaTest.User]) {
-			app.Router.POST("/t/{id}", simba.RawBodyHandler(func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params]) (*models.Response[models.NoBody], error) {
+			app.Router.POST("/t/{id}", simba.Handle(func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params]) (*models.Response[models.NoBody], error) {
 				return nil, handlerErr
 			}))
 		}},
 		{name: "auth raw body", authed: true, mount: func(app *simba.Application, handlerErr error, ah auth.Handler[*simbaTest.User]) {
-			app.Router.POST("/t/{id}", simba.AuthRawBodyHandler(func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params], u *simbaTest.User) (*models.Response[models.NoBody], error) {
+			app.Router.POST("/t/{id}", simba.HandleWithAuth(func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params], u *simbaTest.User) (*models.Response[models.NoBody], error) {
 				return nil, handlerErr
 			}, ah))
 		}},
@@ -300,7 +300,7 @@ func TestProblemDetails_RouterNotFoundAndMethodNotAllowed(t *testing.T) {
 	t.Parallel()
 
 	app := simba.New()
-	app.Router.GET("/only-get", simba.JsonHandler(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
+	app.Router.GET("/only-get", simba.Handle(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
 		return &models.Response[models.NoBody]{}, nil
 	}))
 
@@ -341,7 +341,7 @@ func TestProblemDetails_EmbeddedParamValidation(t *testing.T) {
 	t.Parallel()
 
 	app := simba.New()
-	app.Router.GET("/e", simba.JsonHandler(func(ctx context.Context, req *models.Request[models.NoBody, ParamsWithEmbedded]) (*models.Response[models.NoBody], error) {
+	app.Router.GET("/e", simba.Handle(func(ctx context.Context, req *models.Request[models.NoBody, ParamsWithEmbedded]) (*models.Response[models.NoBody], error) {
 		return &models.Response[models.NoBody]{}, nil
 	}))
 
@@ -362,7 +362,7 @@ func TestProblemTypeBase_Router(t *testing.T) {
 	t.Cleanup(func() { simbaErrors.SetProblemTypeBase("") })
 
 	app := simba.New()
-	app.Router.GET("/only-get", simba.JsonHandler(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
+	app.Router.GET("/only-get", simba.Handle(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
 		return &models.Response[models.NoBody]{}, nil
 	}))
 

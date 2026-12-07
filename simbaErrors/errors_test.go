@@ -134,7 +134,7 @@ func TestWriteError(t *testing.T) {
 		{
 			name:       "public message provider wrapped",
 			err:        fmt.Errorf("ctx: %w", statusErr{status: http.StatusConflict, msg: "already exists"}),
-			wantStatus: 500, wantTitle: "Internal Server Error", wantReason: "InternalServerError",
+			wantStatus: 409, wantTitle: "Conflict", wantReason: "Conflict",
 			wantDetail: "already exists", wantNoInternal: "ctx:",
 		},
 		{

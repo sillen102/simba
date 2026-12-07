@@ -57,7 +57,7 @@ func TestEndpoints(t *testing.T) {
 
 		app := simba.New()
 		app.Router.Use(middleware)
-		app.Router.GET("/test", simba.JsonHandler(handler))
+		app.Router.GET("/test", simba.Handle(handler))
 
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
 		w := httptest.NewRecorder()
@@ -79,7 +79,7 @@ func TestRouter_POST(t *testing.T) {
 		}, nil
 	}
 
-	router.POST("/test-post", simba.JsonHandler(handler))
+	router.POST("/test-post", simba.Handle(handler))
 
 	t.Run("success", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/test-post", nil)
@@ -112,7 +112,7 @@ func TestRouter_GET(t *testing.T) {
 		}, nil
 	}
 
-	router.GET("/test-get", simba.JsonHandler(handler))
+	router.GET("/test-get", simba.Handle(handler))
 
 	t.Run("success", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test-get", nil)
@@ -146,7 +146,7 @@ func TestRouter_PUT(t *testing.T) {
 		}, nil
 	}
 
-	router.PUT("/test-put", simba.JsonHandler(handler))
+	router.PUT("/test-put", simba.Handle(handler))
 
 	t.Run("success", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, "/test-put", nil)
@@ -177,7 +177,7 @@ func TestRouter_DELETE(t *testing.T) {
 		return &models.Response[models.NoBody]{}, nil
 	}
 
-	router.DELETE("/test-delete", simba.JsonHandler(handler))
+	router.DELETE("/test-delete", simba.Handle(handler))
 
 	t.Run("success", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodDelete, "/test-delete", nil)
@@ -210,7 +210,7 @@ func TestRouter_PATCH(t *testing.T) {
 		}, nil
 	}
 
-	router.PATCH("/test-patch", simba.JsonHandler(handler))
+	router.PATCH("/test-patch", simba.Handle(handler))
 
 	t.Run("success", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPatch, "/test-patch", nil)
@@ -244,7 +244,7 @@ func TestRouter_OPTIONS(t *testing.T) {
 		}, nil
 	}
 
-	router.OPTIONS("/test-options", simba.JsonHandler(handler))
+	router.OPTIONS("/test-options", simba.Handle(handler))
 
 	t.Run("success", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodOptions, "/test-options", nil)
@@ -275,7 +275,7 @@ func TestRouter_HEAD(t *testing.T) {
 		return &models.Response[models.NoBody]{}, nil
 	}
 
-	router.HEAD("/test-head", simba.JsonHandler(handler))
+	router.HEAD("/test-head", simba.Handle(handler))
 
 	t.Run("success", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodHead, "/test-head", nil)
@@ -319,7 +319,7 @@ func TestRouter_Use(t *testing.T) {
 		}, nil
 	}
 
-	router.GET("/test-middleware", simba.JsonHandler(handler))
+	router.GET("/test-middleware", simba.Handle(handler))
 
 	t.Run("middleware applied", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test-middleware", nil)
@@ -366,7 +366,7 @@ func TestRouter_Extend(t *testing.T) {
 		}, nil
 	}
 
-	router.GET("/test-extend", simba.JsonHandler(handler))
+	router.GET("/test-extend", simba.Handle(handler))
 
 	t.Run("extended middleware applied", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test-extend", nil)
@@ -415,9 +415,9 @@ func TestRouter_WithMiddleware(t *testing.T) {
 		}, nil
 	}
 
-	router.WithMiddleware("GET", "/with-one", simba.JsonHandler(handler), middleware1)
-	router.WithMiddleware("GET", "/with-both", simba.JsonHandler(handler), middleware1, middleware2)
-	router.GET("/with-none", simba.JsonHandler(handler))
+	router.WithMiddleware("GET", "/with-one", simba.Handle(handler), middleware1)
+	router.WithMiddleware("GET", "/with-both", simba.Handle(handler), middleware1, middleware2)
+	router.GET("/with-none", simba.Handle(handler))
 
 	t.Run("one middleware applied", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/with-one", nil)
@@ -547,7 +547,7 @@ func TestRouter_HandlerWithPointerRequestBody(t *testing.T) {
 		}, nil
 	}
 
-	router.PATCH("/test-pointer-body", simba.JsonHandler(handler))
+	router.PATCH("/test-pointer-body", simba.Handle(handler))
 
 	t.Run("pointer request body with defaults applied", func(t *testing.T) {
 		body := `{"name":"test"}`

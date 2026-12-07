@@ -35,7 +35,7 @@ func TestMultipartHandler(t *testing.T) {
 	id := uuid.NewString()
 
 	t.Run("multipart file and params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params]) (*models.Response[map[string]string], error) {
+		handler := func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params]) (*models.Response[map[string]string], error) {
 			assert.Equal(t, id, req.Params.ID.String())
 			assert.Equal(t, true, req.Params.Active)
 			assert.Equal(t, 0, req.Params.Page)
@@ -56,7 +56,7 @@ func TestMultipartHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/multipart-test/{id}", simba.MultipartHandler(handler))
+		app.Router.POST("/multipart-test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusAccepted, w.Code)
@@ -68,7 +68,7 @@ func TestMultipartHandler(t *testing.T) {
 	})
 
 	t.Run("no params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.MultipartRequest[models.NoParams]) (*models.Response[map[string]string], error) {
+		handler := func(ctx context.Context, req *models.Request[*multipart.Reader, models.NoParams]) (*models.Response[map[string]string], error) {
 			return &models.Response[map[string]string]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
@@ -84,14 +84,14 @@ func TestMultipartHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/multipart-test", simba.MultipartHandler(handler))
+		app.Router.POST("/multipart-test", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusAccepted, w.Code)
 	})
 
 	t.Run("default values on params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params]) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params]) (*models.Response[models.NoBody], error) {
 			assert.Equal(t, 1, req.Params.Page)         // default value
 			assert.Equal(t, int64(10), req.Params.Size) // default value
 			assert.Equal(t, 10.0, req.Params.Score)
@@ -106,14 +106,14 @@ func TestMultipartHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/multipart-test/{id}", simba.MultipartHandler(handler))
+		app.Router.POST("/multipart-test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
 	})
 
 	t.Run("override default values with query params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params]) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params]) (*models.Response[models.NoBody], error) {
 			assert.Equal(t, 5, req.Params.Page)         // overridden value
 			assert.Equal(t, int64(20), req.Params.Size) // overridden value
 			assert.Equal(t, 15.5, req.Params.Score)     // overridden value
@@ -128,7 +128,7 @@ func TestMultipartHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/multipart-test/{id}", simba.MultipartHandler(handler))
+		app.Router.POST("/multipart-test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -184,7 +184,7 @@ func TestMultipartHandlerErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler := func(ctx context.Context, req *models.MultipartRequest[models.NoParams]) (*models.Response[models.NoBody], error) {
+			handler := func(ctx context.Context, req *models.Request[*multipart.Reader, models.NoParams]) (*models.Response[models.NoBody], error) {
 				return &models.Response[models.NoBody]{Status: http.StatusOK}, nil
 			}
 
@@ -195,7 +195,7 @@ func TestMultipartHandlerErrors(t *testing.T) {
 			w := httptest.NewRecorder()
 
 			app := simba.New()
-			app.Router.POST("/test", simba.MultipartHandler(handler))
+			app.Router.POST("/test", simba.Handle(handler))
 			app.Router.ServeHTTP(w, req)
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
@@ -255,7 +255,7 @@ func TestAuthenticatedMultipartHandler(t *testing.T) {
 	id := uuid.NewString()
 
 	t.Run("authenticated multipart handler", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params], authModel *simbaTest.User) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params], authModel *simbaTest.User) (*models.Response[models.NoBody], error) {
 			assert.Equal(t, 1, authModel.ID)
 			assert.Equal(t, "John Doe", authModel.Name)
 			assert.Equal(t, "admin", authModel.Role)
@@ -271,14 +271,14 @@ func TestAuthenticatedMultipartHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.AuthMultipartHandler(handler, authHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, authHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
 	})
 
 	t.Run("authenticated multipart handler with error", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
 			return &models.Response[models.NoBody]{}, nil
 		}
 
@@ -290,7 +290,7 @@ func TestAuthenticatedMultipartHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.AuthMultipartHandler(handler, errorAuthHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, errorAuthHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
@@ -302,7 +302,7 @@ func TestAuthenticatedMultipartHandler(t *testing.T) {
 	})
 
 	t.Run("authenticated multipart handler with custom error", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.MultipartRequest[simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *models.Request[*multipart.Reader, simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
 			return &models.Response[models.NoBody]{}, nil
 		}
 
@@ -314,7 +314,7 @@ func TestAuthenticatedMultipartHandler(t *testing.T) {
 		logBuffer := &bytes.Buffer{}
 		logger := slog.New(slog.NewTextHandler(logBuffer, &slog.HandlerOptions{}))
 		app := simba.New(settings.WithLogger(logger))
-		app.Router.POST("/test/{id}", simba.AuthMultipartHandler(handler, customAuthHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, customAuthHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusForbidden, w.Code)

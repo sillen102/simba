@@ -1,7 +1,6 @@
 package models
 
 import (
-	"mime/multipart"
 	"net/http"
 )
 
@@ -9,11 +8,6 @@ import (
 type Request[RequestBody any, RequestParams any] struct {
 	Params RequestParams
 	Body   RequestBody
-}
-
-type MultipartRequest[RequestParams any] struct {
-	Params RequestParams
-	Reader *multipart.Reader
 }
 
 // Response represents a HTTP response.

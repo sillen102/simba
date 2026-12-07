@@ -52,7 +52,7 @@ func main() {
 	slog.SetDefault(logger)
 
 	app := simba.Default()
-	app.Router.POST("/users", simba.JsonHandler(handler))
-	app.Router.GET("/no-body", simba.JsonHandler(noBodyHandler))
+	app.Router.POST("/users", simba.Handle(handler))
+	app.Router.GET("/no-body", simba.Handle(noBodyHandler))
 	app.Start()
 }

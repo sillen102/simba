@@ -94,7 +94,7 @@ func handler(ctx context.Context, req *simba.Request[RequestBody, simba.NoParams
 
 func main() {
 	app := simba.Default()
-	app.Router.POST("/users", simba.JsonHandler(handler))
+	app.Router.POST("/users", simba.Handle(handler))
 	app.Start()
 }
 ```
@@ -121,7 +121,7 @@ func getUser(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*si
 }
 
 // Then in the router:
-app.GET("/users/{userId}", simba.JsonHandler(getUser))
+app.GET("/users/{userId}", simba.Handle(getUser))
 ```
 
 **Advanced example:**
@@ -147,6 +147,28 @@ func handler(ctx context.Context, req *simba.Request[RequestBody, Params]) (*sim
     // req.Params.Page (default/explicit)
     // ...
 }
+```
+
+---
+
+## Request Bodies
+
+There are two handler constructors: `simba.Handle(fn)` and `simba.HandleWithAuth(fn, authHandler)`. The request body type in `fn`'s signature picks how the body is read:
+
+| Body type | Read as |
+|---|---|
+| any struct, map, slice… | JSON, decoded and validated |
+| `models.NoBody` | no body |
+| `io.ReadCloser` | the raw body, unread |
+| `*multipart.Reader` | a `multipart/form-data` reader; the handler processes the parts |
+
+```go
+func upload(ctx context.Context, req *models.Request[*multipart.Reader, models.NoParams]) (*models.Response[models.NoBody], error) {
+    part, err := req.Body.NextPart()
+    // ...
+}
+
+app.Router.POST("/upload", simba.Handle(upload))
 ```
 
 ---
@@ -307,7 +329,40 @@ return nil, simbaErrors.NewSimbaError(http.StatusConflict, "email already regist
     WithReason("EmailTaken")
 ```
 
-`status` comes from `StatusCodeProvider` or a `*SimbaError`, else 500. `errors` comes from `DetailProvider.Details()` (`(*SimbaError).WithDetails`) when the value is `[]validation.ValidationError`, `validation.ValidationErrors` or `[]simbaErrors.FieldError`. Any other details value is dropped from the body and logged at debug level.
+`status` comes from a `*SimbaError`, else a `StatusCodeProvider`, found anywhere in the chain (`errors.As`), else 500. `errors` comes from `DetailProvider.Details()` (`(*SimbaError).WithDetails`) when the value is `[]validation.ValidationError`, `validation.ValidationErrors` or `[]simbaErrors.FieldError`. Any other details value is dropped from the body and logged at debug level.
+
+### Typed handler errors
+
+A handler may return a concrete error type instead of `error`. If the type implements `simbaErrors.ErrorDocProvider`, the OpenAPI generator reads the documented failures straight from the handler signature:
+
+```go
+type GetUserError struct {
+    status int
+    reason string
+    cause  error
+}
+
+func (e GetUserError) Error() string     { return e.reason }
+func (e GetUserError) Unwrap() error     { return e.cause }
+func (e GetUserError) StatusCode() int   { return e.status }
+func (e GetUserError) ErrorCode() string { return e.reason }
+
+// ErrorDocs is called on the zero value: it must not read the receiver.
+func (GetUserError) ErrorDocs() []simbaErrors.ErrorDoc {
+    return []simbaErrors.ErrorDoc{
+        {Status: http.StatusNotFound, Reason: "UserNotFound", Detail: "user does not exist"},
+        {Status: http.StatusGone, Reason: "UserDeleted", Detail: "user was deleted"},
+    }
+}
+
+func getUser(ctx context.Context, req *models.Request[models.NoBody, Params]) (*models.Response[User], GetUserError) {
+    return nil, GetUserError{status: http.StatusNotFound, reason: "UserNotFound"}
+}
+
+app.Router.GET("/users/{id}", simba.Handle(getUser))
+```
+
+The zero value of the error type means success: return `GetUserError{}` (or a nil pointer, if the type is a pointer). Handlers returning plain `error` document only the defaults and `@Error` comments.
 
 ### Errors Simba creates itself
 
@@ -446,7 +501,7 @@ func authenticatedHandler(ctx context.Context, req *simba.Request[simba.NoBody, 
 }
 
 app := simba.Default()
-app.Router.GET("/users/{userId}", simba.AuthJsonHandler(authenticatedHandler, authHandler))
+app.Router.GET("/users/{userId}", simba.HandleWithAuth(authenticatedHandler, authHandler))
 ```
 
 ### Bearer Auth

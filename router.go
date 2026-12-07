@@ -304,6 +304,7 @@ func (r *Router) addRouteToDocs(method string, path string, handler Handler) {
 			Handler:     handler.GetHandler(),
 			AuthModel:   handler.GetAuthModel(),
 			AuthHandler: handler.GetAuthHandler(),
+			Errors:      nil,
 		})
 	}
 }

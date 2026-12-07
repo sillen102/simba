@@ -46,7 +46,7 @@ func TestRawBodyHandler(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.POST("/test/{id}", simba.RawBodyHandler(handler))
+		app.Router.POST("/test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -69,7 +69,7 @@ func TestRawBodyHandler(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.POST("/test/{id}", simba.RawBodyHandler(handler))
+		app.Router.POST("/test/{id}", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -92,7 +92,7 @@ func TestRawBodyHandler(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.POST("/test", simba.RawBodyHandler(handler))
+		app.Router.POST("/test", simba.Handle(handler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -138,7 +138,7 @@ func TestAuthenticatedRawBodyHandler(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.POST("/test/{id}", simba.AuthRawBodyHandler(handler, authHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, authHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
@@ -163,7 +163,7 @@ func TestAuthenticatedRawBodyHandler(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		app := simba.New()
-		app.Router.POST("/test/{id}", simba.AuthRawBodyHandler(handler, errorAuthHandler))
+		app.Router.POST("/test/{id}", simba.HandleWithAuth(handler, errorAuthHandler))
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
