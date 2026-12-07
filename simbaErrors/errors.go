@@ -15,14 +15,18 @@ import (
 	"github.com/sillen102/simba/validation"
 )
 
+// Reason is a machine-readable, stable error code, written to the `reason` member of the problem body.
+// Declare your reasons as typed constants, like the ones below, instead of passing raw strings.
+type Reason string
+
 // Reasons used for errors Simba creates itself.
 const (
-	ReasonInvalidContentType = "InvalidContentType"
-	ReasonInvalidRequest     = "InvalidRequest"
-	ReasonValidation         = "Validation"
-	ReasonUnauthorized       = "Unauthorized"
-	ReasonNotFound           = "NotFound"
-	ReasonMethodNotAllowed   = "MethodNotAllowed"
+	ReasonInvalidContentType Reason = "InvalidContentType"
+	ReasonInvalidRequest     Reason = "InvalidRequest"
+	ReasonValidation         Reason = "Validation"
+	ReasonUnauthorized       Reason = "Unauthorized"
+	ReasonNotFound           Reason = "NotFound"
+	ReasonMethodNotAllowed   Reason = "MethodNotAllowed"
 )
 
 // DefaultDetail is the detail used when an error provides no public message.
@@ -78,7 +82,7 @@ type SimbaError struct {
 	publicMessage string
 	err           error
 	details       any    //exhaustruct:optional
-	reason        string //exhaustruct:optional
+	reason        Reason //exhaustruct:optional
 }
 
 func NewSimbaError(statusCode int, publicMessage string, err error) *SimbaError {
@@ -101,7 +105,7 @@ func (e *SimbaError) WithDetails(details any) *SimbaError {
 
 // WithReason returns a copy of the error carrying a machine-readable reason, written to the
 // `reason` member of the problem body. An [ErrorCodeProvider] found in the error chain takes precedence.
-func (e *SimbaError) WithReason(reason string) *SimbaError {
+func (e *SimbaError) WithReason(reason Reason) *SimbaError {
 	return &SimbaError{
 		statusCode:    e.statusCode,
 		publicMessage: e.publicMessage,
@@ -195,13 +199,13 @@ func problemType(reason string) string {
 
 // NewErrorResponse creates a problem details body for the request. It fills type, title, timestamp and traceId.
 // Use it with [WriteErrorResponse] outside of a Simba handler.
-func NewErrorResponse(r *http.Request, status int, reason, detail string) *ErrorResponse {
+func NewErrorResponse(r *http.Request, status int, reason Reason, detail string) *ErrorResponse {
 	return &ErrorResponse{
-		Type:      problemType(reason),
+		Type:      problemType(string(reason)),
 		Title:     http.StatusText(status),
 		Status:    status,
 		Detail:    detail,
-		Reason:    reason,
+		Reason:    string(reason),
 		Timestamp: time.Now().UTC(),
 		TraceID:   simbaContext.GetTraceID(r.Context()),
 		Errors:    nil,
@@ -241,16 +245,16 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 	}
 
-	reason := ""
+	var reason Reason
 	var codeProvider ErrorCodeProvider
 	if errors.As(err, &codeProvider) {
-		reason = codeProvider.ErrorCode()
+		reason = Reason(codeProvider.ErrorCode())
 	}
 	if reason == "" {
 		reason = reasonFromChain(err)
 	}
 	if reason == "" {
-		reason = strings.ReplaceAll(http.StatusText(statusCode), " ", "")
+		reason = Reason(strings.ReplaceAll(http.StatusText(statusCode), " ", ""))
 	}
 
 	detail := ""
@@ -283,7 +287,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // reasonFromChain returns the first non-empty reason set via WithReason along the error chain.
-func reasonFromChain(err error) string {
+func reasonFromChain(err error) Reason {
 	for err != nil {
 		if simbaErr, ok := err.(*SimbaError); ok && //nolint:errorlint // intentional manual chain walk
 			simbaErr != nil && simbaErr.reason != "" {

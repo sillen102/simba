@@ -20,6 +20,7 @@ linters:
   settings:
     exhaustive:
       default-signifies-exhaustive: true
+      check: [switch, mapliteral]
     exhaustruct_v5:
       explicit-mode: true
       enforce-patterns:
