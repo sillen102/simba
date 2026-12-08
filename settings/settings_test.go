@@ -1,13 +1,11 @@
 package settings_test
 
 import (
+	"github.com/sillen102/simba/settings"
+	"github.com/sillen102/simba/simbaTest/assert"
 	"log/slog"
 	"os"
 	"testing"
-
-	"github.com/sillen102/simba/models"
-	"github.com/sillen102/simba/settings"
-	"github.com/sillen102/simba/simbaTest/assert"
 )
 
 func TestLoadApplicationNameDefault(t *testing.T) {
@@ -152,7 +150,7 @@ func TestLoadTraceIDModeFromEnvironment(t *testing.T) {
 
 func TestWithTraceIDMode(t *testing.T) {
 	t.Parallel()
-	s, err := settings.Load(settings.WithTraceIDMode(models.AlwaysGenerate))
+	s, err := settings.Load(settings.WithTraceIDMode(settings.AlwaysGenerate))
 	assert.NoError(t, err)
 	assert.Equal(t, "AlwaysGenerate", s.TraceIDMode.String())
 }

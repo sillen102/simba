@@ -7,9 +7,9 @@ import (
 
 	"github.com/swaggest/openapi-go"
 
+	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
 	"github.com/sillen102/simba/constants"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 )
 
@@ -17,8 +17,8 @@ import (
 type Receiver struct{}
 
 // NoTagsHandler A dummy function to test the OpenAPI generation without any tags in the comment.
-func (h *Receiver) NoTagsHandler(_ context.Context, req *models.Request[RequestBody, Params]) (*models.Response[ResponseBody], error) {
-	return &models.Response[ResponseBody]{
+func (h *Receiver) NoTagsHandler(_ context.Context, req *simba.Request[RequestBody, Params]) (*simba.Response[ResponseBody], error) {
+	return &simba.Response[ResponseBody]{
 		Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 		Headers: http.Header{"X-Trace-ID": []string{req.Params.TraceID}},
 		Body: ResponseBody{
@@ -40,8 +40,8 @@ func (h *Receiver) NoTagsHandler(_ context.Context, req *models.Request[RequestB
 //
 // description for the handler
 // @Error 409 Resource already exists.
-func (h *Receiver) TagsHandler(_ context.Context, req *models.Request[RequestBody, Params]) (*models.Response[ResponseBody], error) {
-	return &models.Response[ResponseBody]{
+func (h *Receiver) TagsHandler(_ context.Context, req *simba.Request[RequestBody, Params]) (*simba.Response[ResponseBody], error) {
+	return &simba.Response[ResponseBody]{
 		Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 		Headers: http.Header{"X-Trace-ID": []string{req.Params.TraceID}},
 		Body: ResponseBody{
@@ -56,8 +56,8 @@ func (h *Receiver) TagsHandler(_ context.Context, req *models.Request[RequestBod
 
 // DeprecatedHandler A dummy function to test the OpenAPI generation with deprecated tag.
 // @Deprecated.
-func (h *Receiver) DeprecatedHandler(ctx context.Context, req *models.Request[RequestBody, Params]) (*models.Response[ResponseBody], error) {
-	return &models.Response[ResponseBody]{
+func (h *Receiver) DeprecatedHandler(ctx context.Context, req *simba.Request[RequestBody, Params]) (*simba.Response[ResponseBody], error) {
+	return &simba.Response[ResponseBody]{
 		Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 		Headers: http.Header{"X-Trace-ID": []string{req.Params.TraceID}},
 		Body: ResponseBody{
@@ -70,8 +70,8 @@ func (h *Receiver) DeprecatedHandler(ctx context.Context, req *models.Request[Re
 }
 
 // NoTagsHandler A dummy function to test the OpenAPI generation without any tags in the comment.
-func NoTagsHandler(ctx context.Context, req *models.Request[RequestBody, Params]) (*models.Response[ResponseBody], error) {
-	return &models.Response[ResponseBody]{
+func NoTagsHandler(ctx context.Context, req *simba.Request[RequestBody, Params]) (*simba.Response[ResponseBody], error) {
+	return &simba.Response[ResponseBody]{
 		Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 		Headers: http.Header{"X-Trace-ID": []string{req.Params.TraceID}},
 		Body: ResponseBody{
@@ -94,8 +94,8 @@ func NoTagsHandler(ctx context.Context, req *models.Request[RequestBody, Params]
 //
 // description for the handler
 // @Error 409 Resource already exists.
-func TagsHandler(_ context.Context, req *models.Request[RequestBody, Params]) (*models.Response[ResponseBody], error) {
-	return &models.Response[ResponseBody]{
+func TagsHandler(_ context.Context, req *simba.Request[RequestBody, Params]) (*simba.Response[ResponseBody], error) {
+	return &simba.Response[ResponseBody]{
 		Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 		Headers: http.Header{"X-Trace-ID": []string{req.Params.TraceID}},
 		Body: ResponseBody{
@@ -109,8 +109,8 @@ func TagsHandler(_ context.Context, req *models.Request[RequestBody, Params]) (*
 
 // DeprecatedHandler A dummy function to test the OpenAPI generation with deprecated tag.
 // @Deprecated.
-func DeprecatedHandler(ctx context.Context, req *models.Request[RequestBody, Params]) (*models.Response[ResponseBody], error) {
-	return &models.Response[ResponseBody]{
+func DeprecatedHandler(ctx context.Context, req *simba.Request[RequestBody, Params]) (*simba.Response[ResponseBody], error) {
+	return &simba.Response[ResponseBody]{
 		Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 		Headers: http.Header{"X-Trace-ID": []string{req.Params.TraceID}},
 		Body: ResponseBody{
@@ -153,8 +153,8 @@ var BasicAuthAuthenticationHandler = auth.BasicAuth[*User](
 // description for the handler
 //
 // @Error 409 Resource already exists.
-func BasicAuthHandler(_ context.Context, req *models.Request[models.NoBody, models.NoParams], auth *User) (*models.Response[models.NoBody], error) {
-	return &models.Response[models.NoBody]{
+func BasicAuthHandler(_ context.Context, req *simba.Request[simba.NoBody, simba.NoParams], auth *User) (*simba.Response[simba.NoBody], error) {
+	return &simba.Response[simba.NoBody]{
 		Status: http.StatusAccepted,
 	}, nil
 }
@@ -194,8 +194,8 @@ var ApiKeyAuthAuthenticationHandler = auth.APIKeyAuth[*User](
 // description for the handler
 //
 // @Error 409 Resource already exists.
-func ApiKeyAuthHandler(_ context.Context, req *models.Request[models.NoBody, models.NoParams], auth *User) (*models.Response[models.NoBody], error) {
-	return &models.Response[models.NoBody]{
+func ApiKeyAuthHandler(_ context.Context, req *simba.Request[simba.NoBody, simba.NoParams], auth *User) (*simba.Response[simba.NoBody], error) {
+	return &simba.Response[simba.NoBody]{
 		Status: http.StatusAccepted,
 	}, nil
 }
@@ -234,8 +234,8 @@ var BearerAuthAuthenticationHandler = auth.BearerAuth[*User](
 // description for the handler
 //
 // @Error  409 	Resource already exists.
-func BearerTokenAuthHandler(ctx context.Context, req *models.Request[models.NoBody, models.NoParams], auth *User) (*models.Response[models.NoBody], error) {
-	return &models.Response[models.NoBody]{
+func BearerTokenAuthHandler(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams], auth *User) (*simba.Response[simba.NoBody], error) {
+	return &simba.Response[simba.NoBody]{
 		Status: http.StatusAccepted,
 	}, nil
 }
@@ -272,8 +272,8 @@ var SessionCookieAuthAuthenticationHandler = auth.SessionCookieAuth[*User](
 // description for the handler
 //
 // @Error 409 Resource already exists.
-func SessionCookieAuthHandler(_ context.Context, req *models.Request[models.NoBody, models.NoParams], auth *User) (*models.Response[models.NoBody], error) {
-	return &models.Response[models.NoBody]{
+func SessionCookieAuthHandler(_ context.Context, req *simba.Request[simba.NoBody, simba.NoParams], auth *User) (*simba.Response[simba.NoBody], error) {
+	return &simba.Response[simba.NoBody]{
 		Status: http.StatusAccepted,
 	}, nil
 }

@@ -2,8 +2,6 @@ module github.com/sillen102/simba
 
 go 1.27
 
-replace github.com/sillen102/simba/models => ./models
-
 require (
 	github.com/go-playground/locales v0.14.2
 	github.com/go-playground/universal-translator v0.18.2
@@ -11,7 +9,6 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/iancoleman/strcase v0.3.0
 	github.com/sillen102/config-loader v0.3.0
-	github.com/sillen102/simba/models v0.30.0-dev.7
 	github.com/swaggest/jsonschema-go v0.3.79
 	github.com/swaggest/openapi-go v0.2.61
 )

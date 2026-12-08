@@ -16,7 +16,6 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest"
@@ -29,14 +28,14 @@ func TestJsonHandler(t *testing.T) {
 	id := uuid.NewString()
 
 	t.Run("body and params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params]) (*models.Response[map[string]string], error) {
+		handler := func(ctx context.Context, req *simba.Request[simbaTest.RequestBody, simbaTest.Params]) (*simba.Response[map[string]string], error) {
 			assert.Equal(t, "John", req.Body.Name)
 			assert.Equal(t, id, req.Params.ID.String())
 			assert.Equal(t, true, req.Params.Active)
 			assert.Equal(t, 0, req.Params.Page)
 			assert.Equal(t, int64(10), req.Params.Size)
 
-			return &models.Response[map[string]string]{
+			return &simba.Response[map[string]string]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Body:    map[string]string{"message": "success"},
@@ -65,8 +64,8 @@ func TestJsonHandler(t *testing.T) {
 	})
 
 	t.Run("no body", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[models.NoBody, simbaTest.Params]) (*models.Response[models.NoBody], error) {
-			return &models.Response[models.NoBody]{
+		handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simbaTest.Params]) (*simba.Response[simba.NoBody], error) {
+			return &simba.Response[simba.NoBody]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Status:  http.StatusNoContent,
@@ -90,8 +89,8 @@ func TestJsonHandler(t *testing.T) {
 	})
 
 	t.Run("no params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[simbaTest.RequestBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-			return &models.Response[models.NoBody]{
+		handler := func(ctx context.Context, req *simba.Request[simbaTest.RequestBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+			return &simba.Response[simba.NoBody]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Status:  http.StatusNoContent,
@@ -117,11 +116,11 @@ func TestJsonHandler(t *testing.T) {
 	})
 
 	t.Run("default values on params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[models.NoBody, simbaTest.Params]) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simbaTest.Params]) (*simba.Response[simba.NoBody], error) {
 			assert.Equal(t, 1, req.Params.Page)         // default value
 			assert.Equal(t, int64(10), req.Params.Size) // default value
 			assert.Equal(t, 10.0, req.Params.Score)
-			return &models.Response[models.NoBody]{}, nil
+			return &simba.Response[simba.NoBody]{}, nil
 		}
 
 		body := strings.NewReader(`{"name": "John"}`)
@@ -139,11 +138,11 @@ func TestJsonHandler(t *testing.T) {
 	})
 
 	t.Run("override default values with query params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[models.NoBody, simbaTest.Params]) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simbaTest.Params]) (*simba.Response[simba.NoBody], error) {
 			assert.Equal(t, 5, req.Params.Page)         // overridden value
 			assert.Equal(t, int64(20), req.Params.Size) // overridden value
 			assert.Equal(t, 15.5, req.Params.Score)     // overridden value
-			return &models.Response[models.NoBody]{}, nil
+			return &simba.Response[simba.NoBody]{}, nil
 		}
 
 		body := strings.NewReader(`{"name": "John"}`)
@@ -210,8 +209,8 @@ func TestHandlerErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler := func(ctx context.Context, req *models.Request[simbaTest.RequestBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-				return &models.Response[models.NoBody]{Status: http.StatusOK}, nil
+			handler := func(ctx context.Context, req *simba.Request[simbaTest.RequestBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+				return &simba.Response[simba.NoBody]{Status: http.StatusOK}, nil
 			}
 
 			body := strings.NewReader(tt.body)
@@ -276,12 +275,12 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 	id := uuid.NewString()
 
 	t.Run("authenticated handler", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *simba.Request[simbaTest.RequestBody, simbaTest.Params], user *simbaTest.User) (*simba.Response[simba.NoBody], error) {
 			assert.Equal(t, 1, user.ID)
 			assert.Equal(t, "John Doe", user.Name)
 			assert.Equal(t, "admin", user.Role)
 
-			return &models.Response[models.NoBody]{
+			return &simba.Response[simba.NoBody]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Status:  http.StatusNoContent,
@@ -309,8 +308,8 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 	})
 
 	t.Run("auth func error", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
-			return &models.Response[models.NoBody]{}, nil
+		handler := func(ctx context.Context, req *simba.Request[simbaTest.RequestBody, simbaTest.Params], user *simbaTest.User) (*simba.Response[simba.NoBody], error) {
+			return &simba.Response[simba.NoBody]{}, nil
 		}
 
 		body := strings.NewReader(`{"test": "test"}`)
@@ -333,8 +332,8 @@ func TestAuthenticatedJsonHandler(t *testing.T) {
 	})
 
 	t.Run("auth func returns custom error", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[simbaTest.RequestBody, simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
-			return &models.Response[models.NoBody]{}, nil
+		handler := func(ctx context.Context, req *simba.Request[simbaTest.RequestBody, simbaTest.Params], user *simbaTest.User) (*simba.Response[simba.NoBody], error) {
+			return &simba.Response[simba.NoBody]{}, nil
 		}
 
 		body := strings.NewReader(`{"test": "test"}`)
@@ -364,8 +363,8 @@ type TestRequestBody struct {
 func TestReadJson_DisallowUnknownFields(t *testing.T) {
 	t.Parallel()
 
-	handler := func(ctx context.Context, req *models.Request[TestRequestBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-		return &models.Response[models.NoBody]{Status: http.StatusOK}, nil
+	handler := func(ctx context.Context, req *simba.Request[TestRequestBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+		return &simba.Response[simba.NoBody]{Status: http.StatusOK}, nil
 	}
 
 	body := strings.NewReader(`{"test": "value", "unknown": "field"}`)
@@ -409,20 +408,20 @@ type StrictResponse struct {
 	ID string `json:"id"`
 }
 
-func strictBodyHandler(_ context.Context, _ *models.Request[StrictBody, models.NoParams]) (*models.Response[StrictResponse], error) {
-	return &models.Response[StrictResponse]{Status: http.StatusOK}, nil
+func strictBodyHandler(_ context.Context, _ *simba.Request[StrictBody, simba.NoParams]) (*simba.Response[StrictResponse], error) {
+	return &simba.Response[StrictResponse]{Status: http.StatusOK}, nil
 }
 
-func strictAuthBodyHandler(_ context.Context, _ *models.Request[StrictBody, models.NoParams], _ *simbaTest.User) (*models.Response[StrictResponse], error) {
-	return &models.Response[StrictResponse]{Status: http.StatusOK}, nil
+func strictAuthBodyHandler(_ context.Context, _ *simba.Request[StrictBody, simba.NoParams], _ *simbaTest.User) (*simba.Response[StrictResponse], error) {
+	return &simba.Response[StrictResponse]{Status: http.StatusOK}, nil
 }
 
-func strictOptOutHandler(_ context.Context, _ *models.Request[StrictOptOutBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-	return &models.Response[models.NoBody]{Status: http.StatusNoContent}, nil
+func strictOptOutHandler(_ context.Context, _ *simba.Request[StrictOptOutBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+	return &simba.Response[simba.NoBody]{Status: http.StatusNoContent}, nil
 }
 
-func strictReturnsAddressHandler(_ context.Context, _ *models.Request[models.NoBody, models.NoParams]) (*models.Response[StrictAddress], error) {
-	return &models.Response[StrictAddress]{Status: http.StatusOK}, nil
+func strictReturnsAddressHandler(_ context.Context, _ *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[StrictAddress], error) {
+	return &simba.Response[StrictAddress]{Status: http.StatusOK}, nil
 }
 
 func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
@@ -550,12 +549,12 @@ type DefaultBody struct {
 func TestDefaultValuesOnRequestBody(t *testing.T) {
 	t.Parallel()
 
-	handler := func(ctx context.Context, req *models.Request[DefaultBody, models.NoParams]) (*models.Response[map[string]any], error) {
+	handler := func(ctx context.Context, req *simba.Request[DefaultBody, simba.NoParams]) (*simba.Response[map[string]any], error) {
 		assert.Equal(t, "John", req.Body.Name)
 		assert.Equal(t, 42, req.Body.Age)      // default value
 		assert.Equal(t, true, req.Body.Active) // default value
 		assert.Equal(t, 99.5, req.Body.Score)  // default value
-		return &models.Response[map[string]any]{
+		return &simba.Response[map[string]any]{
 			Status: http.StatusOK,
 		}, nil
 	}

@@ -9,7 +9,6 @@ import (
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
 	"github.com/sillen102/simba/logging"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/websocket"
 	"github.com/sillen102/simba/websocket/middleware"
@@ -33,9 +32,9 @@ func authHandler(ctx context.Context, token string) (User, error) {
 }
 
 // echoCallbacks returns WebSocket callbacks for a simple echo handler
-func echoCallbacks() websocket.Callbacks[models.NoParams] {
-	return websocket.Callbacks[models.NoParams]{
-		OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams) error {
+func echoCallbacks() websocket.Callbacks[simba.NoParams] {
+	return websocket.Callbacks[simba.NoParams]{
+		OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams) error {
 			// Logger from middleware includes connectionID and traceID
 			logger := logging.From(ctx)
 			logger.Info("Connection established")
@@ -58,7 +57,7 @@ func echoCallbacks() websocket.Callbacks[models.NoParams] {
 				string(data), traceID[:8], connID[:8]))
 		},
 
-		OnDisconnect: func(ctx context.Context, connID string, params models.NoParams, err error) {
+		OnDisconnect: func(ctx context.Context, connID string, params simba.NoParams, err error) {
 			logger := logging.From(ctx)
 			logger.Info("Connection closed", "error", err)
 		},
@@ -72,9 +71,9 @@ func echoCallbacks() websocket.Callbacks[models.NoParams] {
 }
 
 // chatCallbacks demonstrates authenticated WebSocket
-func chatCallbacks() websocket.AuthCallbacks[models.NoParams, User] {
-	return websocket.AuthCallbacks[models.NoParams, User]{
-		OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams, user User) error {
+func chatCallbacks() websocket.AuthCallbacks[simba.NoParams, User] {
+	return websocket.AuthCallbacks[simba.NoParams, User]{
+		OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams, user User) error {
 			logger := logging.From(ctx)
 			logger.Info("User connected", "user", user.Name)
 
@@ -91,7 +90,7 @@ func chatCallbacks() websocket.AuthCallbacks[models.NoParams, User] {
 			return conn.WriteText(ctx, message)
 		},
 
-		OnDisconnect: func(ctx context.Context, connID string, params models.NoParams, user User, err error) {
+		OnDisconnect: func(ctx context.Context, connID string, params simba.NoParams, user User, err error) {
 			logger := logging.From(ctx)
 			logger.Info("User disconnected", "user", user.Name, "error", err)
 		},

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/sillen102/simba"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/simbaTest/assert"
@@ -17,8 +16,8 @@ import (
 func TestDefaultApplication(t *testing.T) {
 	t.Parallel()
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-		return &models.Response[models.NoBody]{Status: http.StatusOK}, nil
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+		return &simba.Response[simba.NoBody]{Status: http.StatusOK}, nil
 	}
 
 	app := simba.Default()

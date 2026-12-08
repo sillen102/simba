@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/sillen102/simba"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaTest/assert"
 )
 
@@ -20,11 +19,11 @@ func TestTypedHandlerError(t *testing.T) {
 	t.Parallel()
 
 	handler := func(fail bool) simba.Handler {
-		return simba.Handle(func(_ context.Context, _ *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], *notFoundError) {
+		return simba.Handle(func(_ context.Context, _ *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], *notFoundError) {
 			if fail {
 				return nil, &notFoundError{}
 			}
-			return &models.Response[models.NoBody]{}, nil
+			return &simba.Response[simba.NoBody]{}, nil
 		})
 	}
 
@@ -50,11 +49,11 @@ func TestTypedHandlerError_ValueType(t *testing.T) {
 	t.Parallel()
 
 	handler := func(fail bool) simba.Handler {
-		return simba.Handle(func(_ context.Context, _ *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], conflictError) {
+		return simba.Handle(func(_ context.Context, _ *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], conflictError) {
 			if fail {
 				return nil, conflictError{reason: "Taken"}
 			}
-			return &models.Response[models.NoBody]{}, conflictError{}
+			return &simba.Response[simba.NoBody]{}, conflictError{}
 		})
 	}
 

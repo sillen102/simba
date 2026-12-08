@@ -6,7 +6,6 @@ import (
 	"reflect"
 
 	"github.com/sillen102/simba/logging"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 )
 
@@ -22,7 +21,7 @@ func isZero[E error](err E) bool {
 }
 
 // writeResponse writes the response to the client.
-func writeResponse[ResponseBody any](w http.ResponseWriter, r *http.Request, resp *models.Response[ResponseBody], err error) {
+func writeResponse[ResponseBody any](w http.ResponseWriter, r *http.Request, resp *Response[ResponseBody], err error) {
 	logger := logging.From(r.Context())
 
 	if err != nil {
@@ -56,7 +55,7 @@ func writeResponse[ResponseBody any](w http.ResponseWriter, r *http.Request, res
 	switch {
 	case resp.Status != 0:
 		status = resp.Status
-	case any(resp.Body) == (models.NoBody{}):
+	case any(resp.Body) == (NoBody{}):
 		status = http.StatusNoContent
 	default:
 		status = http.StatusOK

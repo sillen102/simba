@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/mimetypes"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 	"github.com/sillen102/simba/simbaTest"
@@ -17,14 +17,14 @@ import (
 // registered documentation takes precedence over parsing the source.
 // @Tag FromSource
 // @Summary from source
-func registeredHandler(_ context.Context, _ *models.Request[simbaTest.RequestBody, simbaTest.Params]) (*models.Response[simbaTest.ResponseBody], error) {
-	return &models.Response[simbaTest.ResponseBody]{}, nil
+func registeredHandler(_ context.Context, _ *simba.Request[simbaTest.RequestBody, simbaTest.Params]) (*simba.Response[simbaTest.ResponseBody], error) {
+	return &simba.Response[simbaTest.ResponseBody]{}, nil
 }
 
 type registeredReceiver struct{}
 
-func (*registeredReceiver) Handle(_ context.Context, _ *models.Request[simbaTest.RequestBody, simbaTest.Params]) (*models.Response[simbaTest.ResponseBody], error) {
-	return &models.Response[simbaTest.ResponseBody]{}, nil
+func (*registeredReceiver) Handle(_ context.Context, _ *simba.Request[simbaTest.RequestBody, simbaTest.Params]) (*simba.Response[simbaTest.ResponseBody], error) {
+	return &simba.Response[simbaTest.ResponseBody]{}, nil
 }
 
 func TestRegisteredHandlerDocs(t *testing.T) {

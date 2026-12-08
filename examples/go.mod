@@ -4,8 +4,6 @@ go 1.27
 
 replace github.com/sillen102/simba => ../
 
-replace github.com/sillen102/simba/models => ../models
-
 replace github.com/sillen102/simba/telemetry => ../telemetry
 
 replace github.com/sillen102/simba/websocket => ../websocket
@@ -13,7 +11,6 @@ replace github.com/sillen102/simba/websocket => ../websocket
 require (
 	github.com/google/uuid v1.6.0
 	github.com/sillen102/simba v0.30.2-dev
-	github.com/sillen102/simba/models v0.30.0-dev.7
 	github.com/sillen102/simba/telemetry v0.0.0
 	github.com/sillen102/simba/websocket v0.30.0
 	github.com/swaggest/openapi-go v0.2.61

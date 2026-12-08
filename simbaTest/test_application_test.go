@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/sillen102/simba"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaTest"
 	"github.com/sillen102/simba/simbaTest/assert"
 )
@@ -16,8 +15,8 @@ func TestNew(t *testing.T) {
 	app := simbaTest.New()
 
 	// Add a test route
-	app.Router.GET("/test", simba.Handle(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[[]byte], error) {
-		return &models.Response[[]byte]{Status: http.StatusOK, Body: []byte("test response")}, nil
+	app.Router.GET("/test", simba.Handle(func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[[]byte], error) {
+		return &simba.Response[[]byte]{Status: http.StatusOK, Body: []byte("test response")}, nil
 	}))
 
 	// Run test with the application
@@ -34,8 +33,8 @@ func TestDefault(t *testing.T) {
 	app := simbaTest.Default()
 
 	// Add a test route
-	app.Router.GET("/test", simba.Handle(func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[[]byte], error) {
-		return &models.Response[[]byte]{Status: http.StatusOK, Body: []byte("test response")}, nil
+	app.Router.GET("/test", simba.Handle(func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[[]byte], error) {
+		return &simba.Response[[]byte]{Status: http.StatusOK, Body: []byte("test response")}, nil
 	}))
 
 	// Run test with the application

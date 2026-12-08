@@ -4,13 +4,10 @@ go 1.27
 
 replace github.com/sillen102/simba => ../
 
-replace github.com/sillen102/simba/models => ../models
-
 require (
 	github.com/coder/websocket v1.8.15
 	github.com/google/uuid v1.6.0
 	github.com/sillen102/simba v0.29.5
-	github.com/sillen102/simba/models v0.30.0-dev.7
 )
 
 require (

@@ -10,7 +10,6 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaTest/assert"
 	"github.com/sillen102/simba/websocket"
 )
@@ -37,9 +36,9 @@ func TestWebSocketCallbackHandler(t *testing.T) {
 
 		// Should panic because OnMessage is nil
 		websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
-					OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams) error {
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
+					OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams) error {
 						return nil
 					},
 				}
@@ -49,8 +48,8 @@ func TestWebSocketCallbackHandler(t *testing.T) {
 
 	t.Run("handler creation succeeds with OnMessage", func(t *testing.T) {
 		handler := websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte) error {
 						return nil
 					},
@@ -64,9 +63,9 @@ func TestWebSocketCallbackHandler(t *testing.T) {
 
 	t.Run("callbacks structure is correct", func(t *testing.T) {
 		handler := websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
-					OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams) error {
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
+					OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams) error {
 						return nil
 					},
 
@@ -74,7 +73,7 @@ func TestWebSocketCallbackHandler(t *testing.T) {
 						return nil
 					},
 
-					OnDisconnect: func(ctx context.Context, connID string, params models.NoParams, err error) {
+					OnDisconnect: func(ctx context.Context, connID string, params simba.NoParams, err error) {
 						// connID is provided since connection is closed
 					},
 				}
@@ -129,9 +128,9 @@ func TestAuthWebSocketCallbackHandler(t *testing.T) {
 
 		// Should panic because OnMessage is nil
 		websocket.AuthHandler(
-			func() websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel] {
-				return websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel]{
-					OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams, auth WSCallbackAuthModel) error {
+			func() websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel] {
+				return websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel]{
+					OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams, auth WSCallbackAuthModel) error {
 						return nil
 					},
 				}
@@ -142,8 +141,8 @@ func TestAuthWebSocketCallbackHandler(t *testing.T) {
 
 	t.Run("handler creation succeeds with OnMessage", func(t *testing.T) {
 		handler := websocket.AuthHandler(
-			func() websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel] {
-				return websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel]{
+			func() websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel] {
+				return websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte, auth WSCallbackAuthModel) error {
 						return nil
 					},
@@ -158,8 +157,8 @@ func TestAuthWebSocketCallbackHandler(t *testing.T) {
 
 	t.Run("unauthorized request rejected", func(t *testing.T) {
 		handler := websocket.AuthHandler(
-			func() websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel] {
-				return websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel]{
+			func() websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel] {
+				return websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte, auth WSCallbackAuthModel) error {
 						return nil
 					},
@@ -179,8 +178,8 @@ func TestAuthWebSocketCallbackHandler(t *testing.T) {
 
 	t.Run("invalid token rejected", func(t *testing.T) {
 		handler := websocket.AuthHandler(
-			func() websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel] {
-				return websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel]{
+			func() websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel] {
+				return websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte, auth WSCallbackAuthModel) error {
 						return nil
 					},
@@ -220,9 +219,9 @@ func TestConnection_API(t *testing.T) {
 
 	t.Run("connection has ID field", func(t *testing.T) {
 		handler := websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
-					OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams) error {
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
+					OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams) error {
 						// Connection should have ID assigned
 						assert.True(t, conn.ID != "")
 						return nil
@@ -240,12 +239,12 @@ func TestConnection_API(t *testing.T) {
 
 	t.Run("connection ID available in OnDisconnect", func(t *testing.T) {
 		handler := websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte) error {
 						return nil
 					},
-					OnDisconnect: func(ctx context.Context, connID string, params models.NoParams, err error) {
+					OnDisconnect: func(ctx context.Context, connID string, params simba.NoParams, err error) {
 						// connID should be provided for cleanup in external registries
 						assert.True(t, connID != "")
 					},
@@ -262,8 +261,8 @@ func TestCallbackErrorHandling(t *testing.T) {
 
 	t.Run("OnError callback can continue processing", func(t *testing.T) {
 		handler := websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte) error {
 						return fmt.Errorf("test error")
 					},
@@ -280,8 +279,8 @@ func TestCallbackErrorHandling(t *testing.T) {
 
 	t.Run("OnError callback can stop processing", func(t *testing.T) {
 		handler := websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte) error {
 						return fmt.Errorf("test error")
 					},
@@ -329,9 +328,9 @@ func TestCallbackParameterPassing(t *testing.T) {
 		)
 
 		handler := websocket.AuthHandler(
-			func() websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel] {
-				return websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel]{
-					OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams, auth WSCallbackAuthModel) error {
+			func() websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel] {
+				return websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel]{
+					OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams, auth WSCallbackAuthModel) error {
 						// Auth should be accessible
 						_ = auth.UserID
 						_ = auth.Username
@@ -357,9 +356,9 @@ func TestOnDisconnectGuarantee(t *testing.T) {
 		var disconnectCalled atomic.Bool
 
 		handler := websocket.Handler(
-			func() websocket.Callbacks[models.NoParams] {
-				return websocket.Callbacks[models.NoParams]{
-					OnConnect: func(ctx context.Context, conn *websocket.Connection, params models.NoParams) error {
+			func() websocket.Callbacks[simba.NoParams] {
+				return websocket.Callbacks[simba.NoParams]{
+					OnConnect: func(ctx context.Context, conn *websocket.Connection, params simba.NoParams) error {
 						return fmt.Errorf("connection failed")
 					},
 
@@ -367,7 +366,7 @@ func TestOnDisconnectGuarantee(t *testing.T) {
 						return nil
 					},
 
-					OnDisconnect: func(ctx context.Context, connID string, params models.NoParams, err error) {
+					OnDisconnect: func(ctx context.Context, connID string, params simba.NoParams, err error) {
 						disconnectCalled.Store(true)
 						// connID is provided for external registry cleanup
 						assert.True(t, connID != "")
@@ -388,13 +387,13 @@ func TestOnDisconnectGuarantee(t *testing.T) {
 		)
 
 		handler := websocket.AuthHandler(
-			func() websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel] {
-				return websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel]{
+			func() websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel] {
+				return websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel]{
 					OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte, auth WSCallbackAuthModel) error {
 						return nil
 					},
 
-					OnDisconnect: func(ctx context.Context, connID string, params models.NoParams, auth WSCallbackAuthModel, err error) {
+					OnDisconnect: func(ctx context.Context, connID string, params simba.NoParams, auth WSCallbackAuthModel, err error) {
 						// Both connID and auth are available for cleanup
 						assert.True(t, connID != "")
 						_ = auth.UserID
@@ -412,8 +411,8 @@ func TestHandlerFuncVariants(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Handler accepts callback function", func(t *testing.T) {
-		callbacksFunc := func() websocket.Callbacks[models.NoParams] {
-			return websocket.Callbacks[models.NoParams]{
+		callbacksFunc := func() websocket.Callbacks[simba.NoParams] {
+			return websocket.Callbacks[simba.NoParams]{
 				OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte) error {
 					return nil
 				},
@@ -426,8 +425,8 @@ func TestHandlerFuncVariants(t *testing.T) {
 	})
 
 	t.Run("AuthHandler accepts callback function", func(t *testing.T) {
-		callbacksFunc := func() websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel] {
-			return websocket.AuthCallbacks[models.NoParams, WSCallbackAuthModel]{
+		callbacksFunc := func() websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel] {
+			return websocket.AuthCallbacks[simba.NoParams, WSCallbackAuthModel]{
 				OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte, auth WSCallbackAuthModel) error {
 					return nil
 				},

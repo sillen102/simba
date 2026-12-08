@@ -11,13 +11,12 @@ import (
 
 	"github.com/sillen102/simba/auth"
 	"github.com/sillen102/simba/mimetypes"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 )
 
 // handler serves every route registered with [Handle] or [HandleWithAuth].
 type handler[Body, Params, AuthModel, ResponseBody any, E error] struct {
-	call        func(ctx context.Context, req *models.Request[Body, Params], authModel AuthModel) (*models.Response[ResponseBody], E)
+	call        func(ctx context.Context, req *Request[Body, Params], authModel AuthModel) (*Response[ResponseBody], E)
 	fn          any                     // the user's function, read by the OpenAPI generator
 	authHandler auth.Handler[AuthModel] // nil without authentication
 }
@@ -26,23 +25,23 @@ type handler[Body, Params, AuthModel, ResponseBody any, E error] struct {
 //
 //   - io.ReadCloser: the raw body, unread
 //   - *multipart.Reader: a multipart/form-data reader, for the handler to process the parts itself
-//   - anything else: decoded from JSON and validated (models.NoBody for no body)
+//   - anything else: decoded from JSON and validated (NoBody for no body)
 //
 // The error type of the function is documented in the OpenAPI spec when it implements
 // [simbaErrors.ErrorDocProvider]. Its zero value (nil, or the zero struct) means success.
 //
 // Example:
 //
-//	func createUser(ctx context.Context, req *models.Request[CreateUser, models.NoParams]) (*models.Response[User], error) {
-//		return &models.Response[User]{Body: User{Name: req.Body.Name}, Status: http.StatusCreated}, nil
+//	func createUser(ctx context.Context, req *Request[CreateUser, NoParams]) (*Response[User], error) {
+//		return &Response[User]{Body: User{Name: req.Body.Name}, Status: http.StatusCreated}, nil
 //	}
 //
 //	app.Router.POST("/users", simba.Handle(createUser))
 func Handle[Body, Params, ResponseBody any, E error](
-	fn func(ctx context.Context, req *models.Request[Body, Params]) (*models.Response[ResponseBody], E),
+	fn func(ctx context.Context, req *Request[Body, Params]) (*Response[ResponseBody], E),
 ) Handler {
 	return handler[Body, Params, struct{}, ResponseBody, E]{
-		call: func(ctx context.Context, req *models.Request[Body, Params], _ struct{}) (*models.Response[ResponseBody], E) {
+		call: func(ctx context.Context, req *Request[Body, Params], _ struct{}) (*Response[ResponseBody], E) {
 			return fn(ctx, req)
 		},
 		fn:          fn,
@@ -55,13 +54,13 @@ func Handle[Body, Params, ResponseBody any, E error](
 //
 // Example:
 //
-//	func getProfile(ctx context.Context, req *models.Request[models.NoBody, models.NoParams], user User) (*models.Response[User], error) {
-//		return &models.Response[User]{Body: user}, nil
+//	func getProfile(ctx context.Context, req *Request[NoBody, NoParams], user User) (*Response[User], error) {
+//		return &Response[User]{Body: user}, nil
 //	}
 //
 //	app.Router.GET("/me", simba.HandleWithAuth(getProfile, bearerAuth))
 func HandleWithAuth[Body, Params, AuthModel, ResponseBody any, E error](
-	fn func(ctx context.Context, req *models.Request[Body, Params], authModel AuthModel) (*models.Response[ResponseBody], E),
+	fn func(ctx context.Context, req *Request[Body, Params], authModel AuthModel) (*Response[ResponseBody], E),
 	authHandler auth.Handler[AuthModel],
 ) Handler {
 	return handler[Body, Params, AuthModel, ResponseBody, E]{call: fn, fn: fn, authHandler: authHandler}
@@ -164,7 +163,7 @@ func authError(err error) error {
 }
 
 // readRequest reads the params and the body, the body as the type of Body says (see [Handle]).
-func readRequest[Body, Params any](r *http.Request) (*models.Request[Body, Params], error) {
+func readRequest[Body, Params any](r *http.Request) (*Request[Body, Params], error) {
 	var req any
 	var err error
 	switch any((*Body)(nil)).(type) {
@@ -179,10 +178,10 @@ func readRequest[Body, Params any](r *http.Request) (*models.Request[Body, Param
 		return nil, err
 	}
 	// Body is io.ReadCloser or *multipart.Reader here, so the assertion holds.
-	return req.(*models.Request[Body, Params]), nil
+	return req.(*Request[Body, Params]), nil
 }
 
-func readJsonRequest[Body, Params any](r *http.Request) (*models.Request[Body, Params], error) {
+func readJsonRequest[Body, Params any](r *http.Request) (*Request[Body, Params], error) {
 	params, err := ParseAndValidateParams[Params](r)
 	if err != nil {
 		return nil, err
@@ -193,19 +192,19 @@ func readJsonRequest[Body, Params any](r *http.Request) (*models.Request[Body, P
 		return nil, err
 	}
 
-	return &models.Request[Body, Params]{Body: body, Params: params}, nil
+	return &Request[Body, Params]{Body: body, Params: params}, nil
 }
 
-func readRawRequest[Params any](r *http.Request) (*models.Request[io.ReadCloser, Params], error) {
+func readRawRequest[Params any](r *http.Request) (*Request[io.ReadCloser, Params], error) {
 	params, err := ParseAndValidateParams[Params](r)
 	if err != nil {
 		return nil, err
 	}
 
-	return &models.Request[io.ReadCloser, Params]{Body: r.Body, Params: params}, nil
+	return &Request[io.ReadCloser, Params]{Body: r.Body, Params: params}, nil
 }
 
-func readMultipartRequest[Params any](r *http.Request) (*models.Request[*multipart.Reader, Params], error) {
+func readMultipartRequest[Params any](r *http.Request) (*Request[*multipart.Reader, Params], error) {
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "" || !strings.HasPrefix(contentType, "multipart/form-data") {
 		return nil, simbaErrors.ErrInvalidContentType
@@ -227,5 +226,5 @@ func readMultipartRequest[Params any](r *http.Request) (*models.Request[*multipa
 		return nil, simbaErrors.NewSimbaError(http.StatusBadRequest, "invalid request", err).WithReason(simbaErrors.ReasonInvalidRequest)
 	}
 
-	return &models.Request[*multipart.Reader, Params]{Body: reader, Params: params}, nil
+	return &Request[*multipart.Reader, Params]{Body: reader, Params: params}, nil
 }

@@ -9,7 +9,6 @@ fi
 version="$1"
 commit="${2:-HEAD}"
 tags=(
-  "models/v${version}"
   "telemetry/v${version}"
   "websocket/v${version}"
 )

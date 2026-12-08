@@ -1,8 +1,6 @@
-package models
+package simba
 
-import (
-	"net/http"
-)
+import "net/http"
 
 // Request represents a HTTP Request.
 type Request[RequestBody any, RequestParams any] struct {

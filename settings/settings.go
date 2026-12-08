@@ -5,8 +5,6 @@ import (
 	"os"
 
 	configloader "github.com/sillen102/config-loader"
-
-	"github.com/sillen102/simba/models"
 )
 
 // Simba is a struct that holds the application settings.
@@ -62,7 +60,7 @@ type Request struct {
 	LogRequestBody bool `yaml:"log-request-body" env:"SIMBA_REQUEST_LOG_REQUEST_BODY" default:"false"`
 
 	// TraceIDMode determines how the Trace ID will be handled
-	TraceIDMode models.TraceIDMode `yaml:"trace-id-mode" env:"SIMBA_TRACE_ID_MODE" default:"AcceptFromHeader"`
+	TraceIDMode TraceIDMode `yaml:"trace-id-mode" env:"SIMBA_TRACE_ID_MODE" default:"AcceptFromHeader"`
 
 	// ProblemTypeBase is the base of the RFC 9457 `type` member of error responses; the reason is appended to it.
 	// Empty (the default) writes about:blank. It is applied process-wide when the application is created.
@@ -74,7 +72,7 @@ func DefaultRequestSettings() Request {
 	return Request{
 		AllowUnknownFields: true,
 		LogRequestBody:     false,
-		TraceIDMode:        models.AcceptFromHeader,
+		TraceIDMode:        AcceptFromHeader,
 		ProblemTypeBase:    "",
 	}
 }
@@ -208,7 +206,7 @@ func WithLogRequestBody(log bool) Option {
 }
 
 // WithTraceIDMode sets the trace ID mode.
-func WithTraceIDMode(mode models.TraceIDMode) Option {
+func WithTraceIDMode(mode TraceIDMode) Option {
 	return func(s *Simba) {
 		s.TraceIDMode = mode
 	}
@@ -306,4 +304,18 @@ func Load(opts ...Option) (*Simba, error) {
 // LoadWithOptions loads settings using the options pattern.
 func LoadWithOptions(opts ...Option) (*Simba, error) {
 	return Load(opts...)
+}
+
+// TraceIDMode determines how the trace ID of a request is handled.
+type TraceIDMode string
+
+const (
+	// AcceptFromHeader uses the trace ID from the request header when present and generates one otherwise.
+	AcceptFromHeader TraceIDMode = "AcceptFromHeader"
+	// AlwaysGenerate ignores any trace ID in the request and always generates a new one.
+	AlwaysGenerate TraceIDMode = "AlwaysGenerate"
+)
+
+func (m TraceIDMode) String() string {
+	return string(m)
 }

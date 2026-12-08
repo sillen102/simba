@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	"github.com/sillen102/simba"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 )
 
@@ -57,10 +56,10 @@ func (GetUserError) ErrorDocs() []simbaErrors.ErrorDoc {
 
 var errNoRows = errors.New("no rows")
 
-func getUser(ctx context.Context, req *models.Request[models.NoBody, Params]) (*models.Response[User], GetUserError) {
+func getUser(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*simba.Response[User], GetUserError) {
 	switch req.Params.ID {
 	case "1":
-		return &models.Response[User]{Body: User{ID: "1", Name: "Alice"}}, GetUserError{} // the zero value means success
+		return &simba.Response[User]{Body: User{ID: "1", Name: "Alice"}}, GetUserError{} // the zero value means success
 	case "2":
 		return nil, GetUserError{Reason: UserDeleted, Cause: nil}
 	default:

@@ -9,7 +9,6 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 )
 
@@ -54,11 +53,11 @@ var authHandler = auth.APIKeyAuth[*User](
 // @Description this is a handler that requires authentication
 func authenticatedHandler(
 	ctx context.Context,
-	req *models.Request[models.NoBody, struct {
+	req *simba.Request[simba.NoBody, struct {
 		UserID int `path:"userId"`
 	}],
 	user *User,
-) (*models.Response[ResponseBody], error) {
+) (*simba.Response[ResponseBody], error) {
 
 	// Access the request cookies
 	// req.Cookies
@@ -66,7 +65,7 @@ func authenticatedHandler(
 	// Access the request headers
 	// req.Headers
 
-	return &models.Response[ResponseBody]{
+	return &simba.Response[ResponseBody]{
 		Body: ResponseBody{
 			Message: fmt.Sprintf("Hello %s, you are an %s", user.Name, user.Role),
 		},

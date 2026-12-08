@@ -4,7 +4,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('release {0} {1
 # Trunk-based flow on main. Three triggers:
 # - A pull request into main runs the tests and linters.
 # - A push to main runs the tests and linters, then tags the commit with a dev version (vX.Y.Z-dev.N) when it carries
-#   a feat, fix or perf commit since the last tag. The submodules (models, telemetry, websocket) get the same tag.
+#   a feat, fix or perf commit since the last tag. The submodules (telemetry, websocket) get the same tag.
 # - The Release button (workflow_dispatch) promotes a dev version on main to the stable version vX.Y.Z (on the same
 #   commit) and creates the GitHub release. Run on a hotfix/* branch, it releases the next patch of the latest release.
 on:

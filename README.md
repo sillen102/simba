@@ -10,7 +10,6 @@ import (
     "fmt"
 
     "github.com/sillen102/simba"
-    "github.com/sillen102/simba/models"
 )
 
 type CreateUser struct {
@@ -22,8 +21,8 @@ type Greeting struct {
 }
 
 // Create a user
-func createUser(ctx context.Context, req *models.Request[CreateUser, models.NoParams]) (*models.Response[Greeting], error) {
-    return &models.Response[Greeting]{
+func createUser(ctx context.Context, req *simba.Request[CreateUser, simba.NoParams]) (*simba.Response[Greeting], error) {
+    return &simba.Response[Greeting]{
         Body: Greeting{Message: fmt.Sprintf("Hello %s", req.Body.Name)},
     }, nil
 }
@@ -56,28 +55,28 @@ go get -u github.com/sillen102/simba
 
 ## Handlers
 
-A handler takes a `*models.Request[Body, Params]` and returns a `*models.Response[Body]` and an error. Register it with `simba.Handle(fn)`, or `simba.HandleWithAuth(fn, authHandler)` for authenticated routes.
+A handler takes a `*simba.Request[Body, Params]` and returns a `*simba.Response[Body]` and an error. Register it with `simba.Handle(fn)`, or `simba.HandleWithAuth(fn, authHandler)` for authenticated routes.
 
 The request body type picks how the body is read:
 
 | Body type | Read as |
 |---|---|
 | any struct, map, slice… | JSON, decoded and validated |
-| `models.NoBody` | no body |
+| `simba.NoBody` | no body |
 | `io.ReadCloser` | the raw body, unread |
 | `*multipart.Reader` | a `multipart/form-data` reader; the handler reads the parts |
 
 The response sets the status, headers and cookies. If `Status` is omitted, Simba uses 200 when there is a body and 204 when there is none:
 
 ```go
-return &models.Response[Greeting]{
+return &simba.Response[Greeting]{
     Status:  http.StatusCreated,
     Headers: map[string][]string{"My-Header": {"value"}},
     Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "val"}},
     Body:    Greeting{Message: "hi"},
 }, nil
 
-return &models.Response[models.NoBody]{}, nil // 204
+return &simba.Response[simba.NoBody]{}, nil // 204
 ```
 
 ## Parameters
@@ -95,7 +94,7 @@ type Params struct {
     SessionID string    `cookie:"session_id" validate:"required"`
 }
 
-func getUser(ctx context.Context, req *models.Request[models.NoBody, Params]) (*models.Response[User], error) {
+func getUser(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*simba.Response[User], error) {
     // req.Params.ID, req.Params.Page, ...
 }
 
@@ -174,12 +173,12 @@ func (GetUserError) ErrorDocs() []simbaErrors.ErrorDoc {
     return slices.Collect(maps.Values(getUserDocs))
 }
 
-func getUser(ctx context.Context, req *models.Request[models.NoBody, Params]) (*models.Response[User], GetUserError) {
+func getUser(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*simba.Response[User], GetUserError) {
     user, err := db.FindUser(ctx, req.Params.ID)
     if err != nil {
         return nil, GetUserError{Reason: UserNotFound, Cause: err} // the cause is logged, never sent
     }
-    return &models.Response[User]{Body: user}, GetUserError{} // zero value = success
+    return &simba.Response[User]{Body: user}, GetUserError{} // zero value = success
 }
 ```
 
@@ -248,8 +247,8 @@ var authHandler = auth.APIKeyAuth[*User](authFunc, auth.APIKeyAuthConfig{
     Name: "admin", FieldName: "sessionid", In: openapi.InHeader, Description: "admin only",
 })
 
-func me(ctx context.Context, req *models.Request[models.NoBody, models.NoParams], user *User) (*models.Response[User], error) {
-    return &models.Response[User]{Body: *user}, nil
+func me(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams], user *User) (*simba.Response[User], error) {
+    return &simba.Response[User]{Body: *user}, nil
 }
 
 app.Router.GET("/me", simba.HandleWithAuth(me, authHandler))
@@ -325,8 +324,8 @@ Or use `//go:generate go tool simba-docgen ./...`, or run it in the build stage 
 Generic WebSocket handlers with middleware and optional auth:
 
 ```go
-func echoCallbacks() websocket.Callbacks[models.NoParams] {
-    return websocket.Callbacks[models.NoParams]{
+func echoCallbacks() websocket.Callbacks[simba.NoParams] {
+    return websocket.Callbacks[simba.NoParams]{
         OnMessage: func(ctx context.Context, conn *websocket.Connection, data []byte) error {
             return conn.WriteText("Echo: " + string(data))
         },

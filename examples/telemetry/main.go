@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/sillen102/simba"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/telemetry/config"
 
@@ -58,7 +57,7 @@ var (
 )
 
 // createUserHandler demonstrates custom spans with attributes
-func createUserHandler(ctx context.Context, req *models.Request[CreateUserRequest, models.NoParams]) (*models.Response[UserResponse], error) {
+func createUserHandler(ctx context.Context, req *simba.Request[CreateUserRequest, simba.NoParams]) (*simba.Response[UserResponse], error) {
 	// Create a custom span for validation
 	ctx, validateSpan := tracer.Start(ctx, "validate.user.input")
 	validateSpan.SetAttributes(
@@ -92,14 +91,14 @@ func createUserHandler(ctx context.Context, req *models.Request[CreateUserReques
 	time.Sleep(20 * time.Millisecond) // Simulate email sending
 	emailSpan.End()
 
-	return &models.Response[UserResponse]{
+	return &simba.Response[UserResponse]{
 		Body:   user,
 		Status: http.StatusCreated,
 	}, nil
 }
 
 // getUserHandler demonstrates nested spans and error handling
-func getUserHandler(ctx context.Context, req *models.Request[models.NoBody, UserIDParams]) (*models.Response[UserResponse], error) {
+func getUserHandler(ctx context.Context, req *simba.Request[simba.NoBody, UserIDParams]) (*simba.Response[UserResponse], error) {
 	// Parse user ID
 	userID, err := strconv.Atoi(req.Params.ID)
 	if err != nil {
@@ -128,19 +127,19 @@ func getUserHandler(ctx context.Context, req *models.Request[models.NoBody, User
 		user.ExtraData = extraData
 	}
 
-	return &models.Response[UserResponse]{
+	return &simba.Response[UserResponse]{
 		Body: user,
 	}, nil
 }
 
 // metricsDemoHandler demonstrates creating custom metrics
-func metricsDemoHandler(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[MessageResponse], error) {
+func metricsDemoHandler(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[MessageResponse], error) {
 	// Record custom metrics
 	if err := recordCustomMetrics(ctx); err != nil {
 		return nil, fmt.Errorf("failed to record metrics: %w", err)
 	}
 
-	return &models.Response[MessageResponse]{
+	return &simba.Response[MessageResponse]{
 		Body: MessageResponse{
 			Message: "Custom metrics recorded successfully",
 		},

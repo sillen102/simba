@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/mimetypes"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
@@ -197,7 +197,7 @@ func (getUserError) ErrorDocs() []simbaErrors.ErrorDoc {
 	}
 }
 
-func typedErrorHandler(_ context.Context, _ *models.Request[simbaTest.RequestBody, simbaTest.Params]) (*models.Response[simbaTest.ResponseBody], *getUserError) {
+func typedErrorHandler(_ context.Context, _ *simba.Request[simbaTest.RequestBody, simbaTest.Params]) (*simba.Response[simbaTest.ResponseBody], *getUserError) {
 	return nil, nil
 }
 
@@ -218,7 +218,7 @@ func (valueError) ErrorDocs() []simbaErrors.ErrorDoc {
 	return []simbaErrors.ErrorDoc{{Status: 410, Reason: "Gone", Detail: "user deleted"}}
 }
 
-func valueErrorHandler(_ context.Context, _ *models.Request[simbaTest.RequestBody, simbaTest.Params]) (*models.Response[simbaTest.ResponseBody], valueError) {
+func valueErrorHandler(_ context.Context, _ *simba.Request[simbaTest.RequestBody, simbaTest.Params]) (*simba.Response[simbaTest.ResponseBody], valueError) {
 	return nil, ""
 }
 

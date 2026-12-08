@@ -3,7 +3,6 @@ package middleware
 import (
 	"net/http"
 
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaContext"
 
@@ -16,7 +15,7 @@ func TraceID(next http.Handler) http.Handler {
 
 		if traceID == "" {
 			requestSettings, ok := r.Context().Value(simbaContext.RequestSettingsKey).(*settings.Request)
-			if ok && requestSettings.TraceIDMode == models.AcceptFromHeader {
+			if ok && requestSettings.TraceIDMode == settings.AcceptFromHeader {
 				traceID = r.Header.Get(simbaContext.TraceIDHeader)
 			}
 

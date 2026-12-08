@@ -21,7 +21,6 @@ import (
 	"github.com/swaggest/openapi-go/openapi31"
 
 	"github.com/sillen102/simba/internal/docparse"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 )
@@ -100,7 +99,7 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 
 	// Get response status code
 	if info.StatusCode == 0 {
-		if routeInfo.RespBody == (*models.NoBody)(nil) {
+		if routeInfo.NoResponseBody {
 			info.StatusCode = http.StatusNoContent // Default for no response body
 		} else {
 			info.StatusCode = http.StatusOK // Default for response body

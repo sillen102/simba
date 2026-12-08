@@ -7,7 +7,6 @@ import (
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
 	"github.com/sillen102/simba/logging"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/simbaErrors"
 
@@ -65,8 +64,8 @@ func (h *CallbackHandlerFunc[Params]) setMiddleware(middleware []Middleware) {
 //
 // Where echoCallbacks is a function:
 //
-//	func echoCallbacks() simba.Callbacks[models.NoParams] {
-//		return simba.Callbacks[models.NoParams]{
+//	func echoCallbacks() simba.Callbacks[simba.NoParams] {
+//		return simba.Callbacks[simba.NoParams]{
 //			OnMessage: func(ctx context.Context, conn *simba.Connection, data []byte) error {
 //				return conn.WriteText("Echo: " + string(data))
 //			},
@@ -212,11 +211,11 @@ func (h *CallbackHandlerFunc[Params]) applyMiddleware(ctx context.Context) conte
 }
 
 func (h *CallbackHandlerFunc[Params]) GetRequestBody() any {
-	return models.NoBody{}
+	return simba.NoBody{}
 }
 
 func (h *CallbackHandlerFunc[Params]) GetResponseBody() any {
-	return models.NoBody{}
+	return simba.NoBody{}
 }
 
 func (h *CallbackHandlerFunc[Params]) GetParams() any {
@@ -439,11 +438,11 @@ func (h *AuthCallbackHandlerFunc[Params, AuthModel]) applyMiddleware(ctx context
 }
 
 func (h *AuthCallbackHandlerFunc[Params, AuthModel]) GetRequestBody() any {
-	return models.NoBody{}
+	return simba.NoBody{}
 }
 
 func (h *AuthCallbackHandlerFunc[Params, AuthModel]) GetResponseBody() any {
-	return models.NoBody{}
+	return simba.NoBody{}
 }
 
 func (h *AuthCallbackHandlerFunc[Params, AuthModel]) GetParams() any {

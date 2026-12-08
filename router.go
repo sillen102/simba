@@ -293,18 +293,20 @@ func (r *Router) addRouteToDocs(method string, path string, handler Handler) {
 	}
 
 	if r.docsSettings.GenerateOpenAPIDocs {
+		_, noResponseBody := handler.GetResponseBody().(NoBody)
 		r.routes = append(r.routes, openapiModels.RouteInfo{
-			Method:      method,
-			Path:        path,
-			Accepts:     handler.GetAccepts(),
-			Produces:    handler.GetProduces(),
-			ReqBody:     handler.GetRequestBody(),
-			Params:      handler.GetParams(),
-			RespBody:    handler.GetResponseBody(),
-			Handler:     handler.GetHandler(),
-			AuthModel:   handler.GetAuthModel(),
-			AuthHandler: handler.GetAuthHandler(),
-			Errors:      nil,
+			Method:         method,
+			Path:           path,
+			Accepts:        handler.GetAccepts(),
+			Produces:       handler.GetProduces(),
+			ReqBody:        handler.GetRequestBody(),
+			Params:         handler.GetParams(),
+			RespBody:       handler.GetResponseBody(),
+			NoResponseBody: noResponseBody,
+			Handler:        handler.GetHandler(),
+			AuthModel:      handler.GetAuthModel(),
+			AuthHandler:    handler.GetAuthHandler(),
+			Errors:         nil,
 		})
 	}
 }

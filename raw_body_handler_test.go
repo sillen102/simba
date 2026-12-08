@@ -13,7 +13,6 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest"
 	"github.com/sillen102/simba/simbaTest/assert"
@@ -25,14 +24,14 @@ func TestRawBodyHandler(t *testing.T) {
 	id := uuid.NewString()
 
 	t.Run("body and params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params]) (*models.Response[map[string]string], error) {
+		handler := func(ctx context.Context, req *simba.Request[io.ReadCloser, simbaTest.Params]) (*simba.Response[map[string]string], error) {
 			bodyBytes, _ := io.ReadAll(req.Body)
 			assert.Equal(t, "John", string(bodyBytes))
 			assert.Equal(t, id, req.Params.ID.String())
 			assert.Equal(t, true, req.Params.Active)
 			assert.Equal(t, 0, req.Params.Page)
 			assert.Equal(t, int64(10), req.Params.Size)
-			return &models.Response[map[string]string]{
+			return &simba.Response[map[string]string]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Body:    map[string]string{"message": "success"},
@@ -57,8 +56,8 @@ func TestRawBodyHandler(t *testing.T) {
 	})
 
 	t.Run("no body", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params]) (*models.Response[models.NoBody], error) {
-			return &models.Response[models.NoBody]{
+		handler := func(ctx context.Context, req *simba.Request[io.ReadCloser, simbaTest.Params]) (*simba.Response[simba.NoBody], error) {
+			return &simba.Response[simba.NoBody]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Status:  http.StatusNoContent,
@@ -79,8 +78,8 @@ func TestRawBodyHandler(t *testing.T) {
 	})
 
 	t.Run("no params", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[io.ReadCloser, models.NoParams]) (*models.Response[models.NoBody], error) {
-			return &models.Response[models.NoBody]{
+		handler := func(ctx context.Context, req *simba.Request[io.ReadCloser, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+			return &simba.Response[simba.NoBody]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Status:  http.StatusNoContent,
@@ -118,13 +117,13 @@ func TestAuthenticatedRawBodyHandler(t *testing.T) {
 	id := uuid.NewString()
 
 	t.Run("authenticated handler", func(t *testing.T) {
-		handler := func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *simba.Request[io.ReadCloser, simbaTest.Params], user *simbaTest.User) (*simba.Response[simba.NoBody], error) {
 			assert.Equal(t, 1, user.ID)
 			assert.Equal(t, "John Doe", user.Name)
 			assert.Equal(t, "admin", user.Role)
 			bodyBytes, _ := io.ReadAll(req.Body)
 			assert.Equal(t, "John", string(bodyBytes))
-			return &models.Response[models.NoBody]{
+			return &simba.Response[simba.NoBody]{
 				Headers: map[string][]string{"My-Header": {"header-value"}},
 				Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 				Status:  http.StatusNoContent,
@@ -153,8 +152,8 @@ func TestAuthenticatedRawBodyHandler(t *testing.T) {
 		}
 		errorAuthHandler := auth.BearerAuthType[*simbaTest.User]{Handler: errorAuthFunc}
 
-		handler := func(ctx context.Context, req *models.Request[io.ReadCloser, simbaTest.Params], user *simbaTest.User) (*models.Response[models.NoBody], error) {
-			return &models.Response[models.NoBody]{}, nil
+		handler := func(ctx context.Context, req *simba.Request[io.ReadCloser, simbaTest.Params], user *simbaTest.User) (*simba.Response[simba.NoBody], error) {
+			return &simba.Response[simba.NoBody]{}, nil
 		}
 
 		body := strings.NewReader("John")

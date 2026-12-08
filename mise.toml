@@ -33,14 +33,18 @@ run = "gotestsum --format=short-verbose -- -v -race ./..."
 
 [tasks.lint]
 description = "Run linters"
-depends = [
-    "//telemetry:lint",
-    "//websocket:lint",
-]
+# Run steps instead of depends: depends would lint the modules in parallel.
 run = [
+    { task = "//telemetry:lint" },
+    { task = "//websocket:lint" },
     "golangci-lint run --timeout 5m",
     "nilaway -test=false ./..."
 ]
+
+[tasks.format]
+description = "Format Go code"
+# gofmt walks directories, not modules, so this covers telemetry, websocket and examples too.
+run = "gofmt -l -w ."
 
 [tasks.verify]
 description = "Run all verification tasks such as test and lint"

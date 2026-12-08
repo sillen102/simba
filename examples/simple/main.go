@@ -8,7 +8,6 @@ import (
 	"os"
 
 	"github.com/sillen102/simba"
-	"github.com/sillen102/simba/models"
 )
 
 type RequestBody struct {
@@ -20,7 +19,7 @@ type ResponseBody struct {
 	Message string `json:"message"`
 }
 
-func handler(ctx context.Context, req *models.Request[RequestBody, models.NoParams]) (*models.Response[ResponseBody], error) {
+func handler(ctx context.Context, req *simba.Request[RequestBody, simba.NoParams]) (*simba.Response[ResponseBody], error) {
 
 	// Access the request body fields
 	// req.Body.Age
@@ -32,7 +31,7 @@ func handler(ctx context.Context, req *models.Request[RequestBody, models.NoPara
 	// Access the request headers
 	// req.Headers
 
-	return &models.Response[ResponseBody]{
+	return &simba.Response[ResponseBody]{
 		Headers: map[string][]string{"My-Header": {"header-value"}},
 		Cookies: []*http.Cookie{{Name: "My-Cookie", Value: "cookie-value"}},
 		Body: ResponseBody{
@@ -42,8 +41,8 @@ func handler(ctx context.Context, req *models.Request[RequestBody, models.NoPara
 	}, nil
 }
 
-func noBodyHandler(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-	return &models.Response[models.NoBody]{}, nil // Returns 204 since there is no body in the response
+func noBodyHandler(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+	return &simba.Response[simba.NoBody]{}, nil // Returns 204 since there is no body in the response
 }
 
 func main() {

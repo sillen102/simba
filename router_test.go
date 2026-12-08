@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/sillen102/simba"
-	"github.com/sillen102/simba/models"
 	"github.com/sillen102/simba/simbaTest/assert"
 )
 
@@ -49,10 +48,10 @@ func TestEndpoints(t *testing.T) {
 			CustomHeader string `header:"X-Custom-Header"`
 		}
 
-		handler := func(ctx context.Context, req *models.Request[models.NoBody, TestParams]) (*models.Response[models.NoBody], error) {
+		handler := func(ctx context.Context, req *simba.Request[simba.NoBody, TestParams]) (*simba.Response[simba.NoBody], error) {
 			// Assert that the header was set by the middleware in the handler
 			assert.Equal(t, req.Params.CustomHeader, "middleware-applied")
-			return &models.Response[models.NoBody]{}, nil
+			return &simba.Response[simba.NoBody]{}, nil
 		}
 
 		app := simba.New()
@@ -72,8 +71,8 @@ func TestRouter_POST(t *testing.T) {
 
 	router := simba.Default().Router
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[map[string]string], error) {
-		return &models.Response[map[string]string]{
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[map[string]string], error) {
+		return &simba.Response[map[string]string]{
 			Body:   map[string]string{"message": "post handled"},
 			Status: http.StatusCreated,
 		}, nil
@@ -106,8 +105,8 @@ func TestRouter_GET(t *testing.T) {
 
 	router := simba.Default().Router
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[map[string]string], error) {
-		return &models.Response[map[string]string]{
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[map[string]string], error) {
+		return &simba.Response[map[string]string]{
 			Body: map[string]string{"message": "get handled"},
 		}, nil
 	}
@@ -139,8 +138,8 @@ func TestRouter_PUT(t *testing.T) {
 
 	router := simba.Default().Router
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[map[string]string], error) {
-		return &models.Response[map[string]string]{
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[map[string]string], error) {
+		return &simba.Response[map[string]string]{
 			Body:   map[string]string{"message": "put handled"},
 			Status: http.StatusAccepted,
 		}, nil
@@ -173,8 +172,8 @@ func TestRouter_DELETE(t *testing.T) {
 
 	router := simba.Default().Router
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-		return &models.Response[models.NoBody]{}, nil
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+		return &simba.Response[simba.NoBody]{}, nil
 	}
 
 	router.DELETE("/test-delete", simba.Handle(handler))
@@ -203,8 +202,8 @@ func TestRouter_PATCH(t *testing.T) {
 
 	router := simba.Default().Router
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[map[string]string], error) {
-		return &models.Response[map[string]string]{
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[map[string]string], error) {
+		return &simba.Response[map[string]string]{
 			Body:   map[string]string{"message": "patch handled"},
 			Status: http.StatusAccepted,
 		}, nil
@@ -237,8 +236,8 @@ func TestRouter_OPTIONS(t *testing.T) {
 
 	router := simba.Default().Router
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[map[string]string], error) {
-		return &models.Response[map[string]string]{
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[map[string]string], error) {
+		return &simba.Response[map[string]string]{
 			Body:   map[string]string{"message": "options handled"},
 			Status: http.StatusOK,
 		}, nil
@@ -271,8 +270,8 @@ func TestRouter_HEAD(t *testing.T) {
 
 	router := simba.Default().Router
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, models.NoParams]) (*models.Response[models.NoBody], error) {
-		return &models.Response[models.NoBody]{}, nil
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+		return &simba.Response[simba.NoBody]{}, nil
 	}
 
 	router.HEAD("/test-head", simba.Handle(handler))
@@ -311,10 +310,10 @@ func TestRouter_Use(t *testing.T) {
 
 	router.Use(middleware)
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, struct {
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, struct {
 		TestMiddleware string `header:"X-Test-Middleware"`
-	}]) (*models.Response[map[string]string], error) {
-		return &models.Response[map[string]string]{
+	}]) (*simba.Response[map[string]string], error) {
+		return &simba.Response[map[string]string]{
 			Body: map[string]string{"middleware": req.Params.TestMiddleware},
 		}, nil
 	}
@@ -354,11 +353,11 @@ func TestRouter_Extend(t *testing.T) {
 
 	router.Extend([]func(http.Handler) http.Handler{middleware1, middleware2})
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, struct {
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, struct {
 		Middleware1 string `header:"X-Middleware-1"`
 		Middleware2 string `header:"X-Middleware-2"`
-	}]) (*models.Response[map[string]string], error) {
-		return &models.Response[map[string]string]{
+	}]) (*simba.Response[map[string]string], error) {
+		return &simba.Response[map[string]string]{
 			Body: map[string]string{
 				"middleware1": req.Params.Middleware1,
 				"middleware2": req.Params.Middleware2,
@@ -403,11 +402,11 @@ func TestRouter_WithMiddleware(t *testing.T) {
 		})
 	}
 
-	handler := func(ctx context.Context, req *models.Request[models.NoBody, struct {
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, struct {
 		TestMiddleware    string `header:"X-Test-Middleware"`
 		AnotherMiddleware string `header:"X-Another-Middleware"`
-	}]) (*models.Response[TestBody], error) {
-		return &models.Response[TestBody]{
+	}]) (*simba.Response[TestBody], error) {
+		return &simba.Response[TestBody]{
 			Body: TestBody{
 				Middleware1: req.Params.TestMiddleware,
 				Middleware2: req.Params.AnotherMiddleware,
@@ -534,9 +533,9 @@ func TestRouter_HandlerWithPointerRequestBody(t *testing.T) {
 		Status *string  `json:"status" default:"pending"`
 	}
 
-	handler := func(ctx context.Context, req *models.Request[*PatchBody, models.NoParams]) (*models.Response[PatchBody], error) {
+	handler := func(ctx context.Context, req *simba.Request[*PatchBody, simba.NoParams]) (*simba.Response[PatchBody], error) {
 		// Return the body to verify defaults were applied
-		return &models.Response[PatchBody]{
+		return &simba.Response[PatchBody]{
 			Body: PatchBody{
 				Name:   req.Body.Name,
 				Active: req.Body.Active,
@@ -621,4 +620,24 @@ func TestRouter_HandlerWithPointerRequestBody(t *testing.T) {
 		assert.NotNil(t, resp.Status)
 		assert.Equal(t, "pending", *resp.Status)
 	})
+}
+
+func TestRouter_NoBodyResponseDocumentedAs204(t *testing.T) {
+	t.Parallel()
+
+	router := simba.Default().Router
+
+	handler := func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+		return &simba.Response[simba.NoBody]{}, nil
+	}
+
+	router.DELETE("/test-no-body", simba.Handle(handler))
+	assert.NoError(t, router.GenerateOpenAPIDocumentation(context.Background(), "Test", "1.0.0"))
+
+	req := httptest.NewRequest(http.MethodGet, "/openapi.json", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, `"204"`, w.Body.String())
 }
