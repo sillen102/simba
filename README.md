@@ -111,7 +111,7 @@ Every error Simba writes is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457
 ```json
 {"type":"about:blank","title":"Bad Request","status":400,"detail":"request validation failed",
  "reason":"Validation","timestamp":"2026-11-28T10:15:00Z","traceId":"4bf92f35",
- "errors":[{"field":"roles","detail":"agent cannot be combined with buyer or seller"}]}
+ "errors":[{"field":"email","detail":"must be a valid email address"}]}
 ```
 
 | Member      | Value |

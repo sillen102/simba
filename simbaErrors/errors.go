@@ -141,9 +141,9 @@ func (e *SimbaError) Details() any {
 // FieldError describes a problem with a single input.
 type FieldError struct {
 	// Name of the input as the client sent it: a body member path (roles, address.zip, roles[1]) or a query/path/header parameter name
-	Field string `description:"Name of the input as the client sent it: a body member path (roles, address.zip, roles[1]) or a query/path/header parameter name" json:"field" example:"roles" required:"true"`
+	Field string `description:"Name of the input as the client sent it: a body member path (roles, address.zip, roles[1]) or a query/path/header parameter name" json:"field" example:"email" required:"true"`
 	// Human-readable, client-safe description of the problem
-	Detail string `description:"Human-readable, client-safe description of the problem" json:"detail" example:"agent cannot be combined with buyer or seller" required:"true"`
+	Detail string `description:"Human-readable, client-safe description of the problem" json:"detail" example:"must be a valid email address" required:"true"`
 }
 
 // ErrorResponse is an RFC 9457 problem details object, served as application/problem+json.
