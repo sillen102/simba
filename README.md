@@ -16,7 +16,7 @@
 ```
 
 [![CI](https://github.com/sillen102/simba/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sillen102/simba/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/sillen102/simba/badges/coverage.json)](https://github.com/sillen102/simba/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/sillen102/simba/badges/coverage.json&cacheSeconds=3600)](https://github.com/sillen102/simba/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sillen102/simba.svg)](https://pkg.go.dev/github.com/sillen102/simba)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/sillen102/simba)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
