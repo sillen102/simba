@@ -18,7 +18,7 @@
 [![CI](https://github.com/sillen102/simba/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sillen102/simba/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/sillen102/simba/badges/coverage.json)](https://github.com/sillen102/simba/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sillen102/simba.svg)](https://pkg.go.dev/github.com/sillen102/simba)
-[![Go Report Card](https://goreportcard.com/badge/github.com/sillen102/simba)](https://goreportcard.com/report/github.com/sillen102/simba)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/sillen102/simba)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Simba is a type-safe web framework for Go. Handlers are plain functions with typed requests and responses: Simba decodes and validates the input, writes the output, and generates OpenAPI (v3.1) docs from the signatures.
