@@ -45,11 +45,28 @@ jobs:
       - name: Run tests for ${{ matrix.module }}
         run: |
           if [ "${{ matrix.module }}" = "simba" ]; then
-            go test -v ./...
+            go test -v -coverprofile=coverage.out ./...
           else
             cd ${{ matrix.module }}
             go test -v ./...
           fi
+
+      # Coverage of the root module, as a shields.io endpoint JSON force-pushed to the orphan badges branch.
+      - name: Publish the coverage badge
+        if: ${{ matrix.module == 'simba' && github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pct=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          color=$(awk -v p="$pct" 'BEGIN { print (p >= 80 ? "brightgreen" : p >= 60 ? "yellow" : "red") }')
+          dir=$(mktemp -d)
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$pct" "$color" > "$dir/coverage.json"
+          cd "$dir"
+          git init -q -b badges
+          git add coverage.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "coverage: $pct%"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
 
       - name: Install nilaway
         run: go install go.uber.org/nilaway/cmd/nilaway@latest
