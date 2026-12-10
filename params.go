@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -48,10 +49,10 @@ func ParseAndValidateParams[Params any](r *http.Request) (Params, error) {
 	return instance, nil
 }
 
-// prepareBinding builds the parameter plan for Params and the default plan for Body, and registers their
-// Optional types with the validator, so that invalid tags panic when the handler is created instead of
-// on the first request.
-func prepareBinding[Body, Params any]() {
+// prepareBinding builds the parameter plan for Params and the default plan for Body, registers their
+// Optional types with the validator and checks the JSON tags of Optional fields in Body and ResponseBody,
+// so that invalid tags panic when the handler is created instead of on the first request.
+func prepareBinding[Body, Params, ResponseBody any]() {
 	if t := reflect.TypeFor[Params](); t.Kind() == reflect.Struct {
 		paramPlanFor(t)
 		registerValidationTypes(t)
@@ -63,6 +64,41 @@ func prepareBinding[Body, Params any]() {
 	if t.Kind() == reflect.Struct {
 		bodyDefaultsFor(t)
 		registerValidationTypes(t)
+	}
+	checkOptionalJSONTags(reflect.TypeFor[Body](), map[reflect.Type]bool{})
+	checkOptionalJSONTags(reflect.TypeFor[ResponseBody](), map[reflect.Type]bool{})
+}
+
+// checkOptionalJSONTags panics on an Optional field reachable from t with the omitempty JSON option:
+// encoding/json ignores it on a struct, and encoding/json/v2 also drops null and empty values, so
+// clients could no longer tell them from an omitted field. omitzero leaves out only an omitted one.
+func checkOptionalJSONTags(t reflect.Type, seen map[reflect.Type]bool) {
+	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array || t.Kind() == reflect.Map {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct || seen[t] {
+		return
+	}
+	seen[t] = true
+
+	if o, ok := reflect.Zero(t).Interface().(optionalValue); ok {
+		checkOptionalJSONTags(o.innerType(), seen)
+		return
+	}
+	for i := range t.NumField() {
+		field := t.Field(i)
+		if !field.IsExported() && !field.Anonymous {
+			continue
+		}
+		ft := field.Type
+		for ft.Kind() == reflect.Pointer {
+			ft = ft.Elem()
+		}
+		if _, options, _ := strings.Cut(field.Tag.Get("json"), ","); ft.Implements(optionalValueType) &&
+			slices.Contains(strings.Split(options, ","), "omitempty") {
+			panic(fmt.Sprintf("simba: %s.%s: omitempty is not supported on Optional, use omitzero to leave out an omitted field", t, field.Name))
+		}
+		checkOptionalJSONTags(field.Type, seen)
 	}
 }
 

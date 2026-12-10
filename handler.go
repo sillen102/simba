@@ -40,7 +40,7 @@ type handler[Body, Params, AuthModel, ResponseBody any, E error] struct {
 func Handle[Body, Params, ResponseBody any, E error](
 	fn func(ctx context.Context, req *Request[Body, Params]) (*Response[ResponseBody], E),
 ) Handler {
-	prepareBinding[Body, Params]()
+	prepareBinding[Body, Params, ResponseBody]()
 	return handler[Body, Params, struct{}, ResponseBody, E]{
 		call: func(ctx context.Context, req *Request[Body, Params], _ struct{}) (*Response[ResponseBody], E) {
 			return fn(ctx, req)
@@ -64,7 +64,7 @@ func HandleWithAuth[Body, Params, AuthModel, ResponseBody any, E error](
 	fn func(ctx context.Context, req *Request[Body, Params], authModel AuthModel) (*Response[ResponseBody], E),
 	authHandler auth.Handler[AuthModel],
 ) Handler {
-	prepareBinding[Body, Params]()
+	prepareBinding[Body, Params, ResponseBody]()
 	return handler[Body, Params, AuthModel, ResponseBody, E]{call: fn, fn: fn, authHandler: authHandler}
 }
 
