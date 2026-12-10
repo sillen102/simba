@@ -83,14 +83,7 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 	}
 
 	// Handle setting defaults on request body fields
-	errs := setDefaultsFromTags(req)
-	if len(errs) > 0 {
-		return simbaErrors.NewSimbaError(
-			http.StatusInternalServerError,
-			"invalid default value(s)",
-			joinValidationErrors(errs),
-		)
-	}
+	setDefaultsFromTags(req)
 
 	var validationTarget any = req
 	v := reflect.ValueOf(req)
@@ -163,44 +156,29 @@ func isTypeMismatch(err *json.SemanticError) bool {
 	return err.Err == nil || !strings.Contains(err.Err.Error(), "unknown object member name")
 }
 
-// setDefaultsFromTags sets default vavalidation.lues for all zero-valued fields in a struct.
-func setDefaultsFromTags(model any) []validation.ValidationError {
-	var errs []validation.ValidationError
+// setDefaultsFromTags sets default values for all zero-valued fields in a struct.
+// The defaults are parsed once per type, see [bodyDefaultsFor].
+func setDefaultsFromTags(model any) {
 	v := reflect.ValueOf(model)
 
 	// Dereference all pointer levels until we reach the struct
 	for v.Kind() == reflect.Pointer {
 		if v.IsNil() {
-			return errs
+			return
 		}
 		v = v.Elem()
 	}
 
 	// Ensure we have a struct
 	if v.Kind() != reflect.Struct {
-		return errs
+		return
 	}
 
-	t := v.Type()
-	for i := 0; i < t.NumField(); i++ {
-		fieldValue := v.Field(i)
-		structField := t.Field(i)
-		if fieldValue.CanSet() && fieldValue.IsZero() {
-			if err := setDefaultValue(fieldValue, structField); err != nil {
-				errs = append(errs, *err)
-			}
+	for _, d := range bodyDefaultsFor(v.Type()) {
+		if fieldValue := v.Field(d.index); fieldValue.IsZero() {
+			fieldValue.Set(cloneValue(d.value))
 		}
 	}
-	return errs
-}
-
-// joinValidationErrors joins validation errors into a single internal error that is never written to the response body.
-func joinValidationErrors(errs []validation.ValidationError) error {
-	joined := make([]error, len(errs))
-	for i, e := range errs {
-		joined[i] = e
-	}
-	return errors.Join(joined...)
 }
 
 // jsonPointerToField converts a JSON pointer such as /address/zip or /roles/1 to the

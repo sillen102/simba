@@ -9,6 +9,8 @@
 
 ### Changed
 
+- Behaviour change for parameter and body defaults: `simba.Handle` and `simba.HandleWithAuth` now panic at route registration when a `default` tag cannot be parsed for its field (on the params or the JSON body struct), or when a `header`, `cookie`, `path` or `query` field has an unsupported type. The panic names the type and field. Previously an invalid default answered 500 at request time, and an unsupported type answered 400 only when a value was sent. `ParseAndValidateParams` called directly (e.g. from the websocket handlers) panics on its first call for that type instead.
+- Parameter binding and body defaults are planned once per type (cached), so requests no longer read struct tags or re-parse the query string per field. Exported fields of an unexported embedded params struct are now bound instead of panicking.
 - Behaviour change for wrapped errors: `WriteError` finds the status code with `errors.As` anywhere in the chain, so `fmt.Errorf("x: %w", err)` keeps the inner error's status instead of answering 500.
 
 ### ⚠ BREAKING CHANGES
