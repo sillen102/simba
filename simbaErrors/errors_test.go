@@ -14,7 +14,6 @@ import (
 	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest/assert"
-	"github.com/sillen102/simba/validation"
 )
 
 // codedErr implements ErrorCodeProvider.
@@ -153,14 +152,14 @@ func TestWriteError(t *testing.T) {
 			name: "details validation errors slice",
 			err: simbaErrors.NewSimbaError(http.StatusBadRequest, "request validation failed", nil).
 				WithReason(simbaErrors.ReasonValidation).
-				WithDetails([]validation.ValidationError{{Field: "roles", Err: "bad roles"}, {Field: "name", Err: "required"}}),
+				WithDetails([]simbaErrors.ValidationError{{Field: "roles", Err: "bad roles"}, {Field: "name", Err: "required"}}),
 			wantStatus: 400, wantTitle: "Bad Request", wantReason: "Validation", wantDetail: "request validation failed",
 			wantErrors: []simbaErrors.FieldError{{Field: "roles", Detail: "bad roles"}, {Field: "name", Detail: "required"}},
 		},
 		{
 			name: "details validation errors type",
 			err: simbaErrors.NewSimbaError(http.StatusBadRequest, "request validation failed", nil).
-				WithDetails(validation.ValidationErrors{{Field: "roles", Err: "bad roles"}}),
+				WithDetails(simbaErrors.ValidationErrors{{Field: "roles", Err: "bad roles"}}),
 			wantStatus: 400, wantTitle: "Bad Request", wantReason: "BadRequest", wantDetail: "request validation failed",
 			wantErrors: []simbaErrors.FieldError{{Field: "roles", Detail: "bad roles"}},
 		},

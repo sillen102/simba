@@ -3,10 +3,8 @@ package main
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"maps"
 	"net/http"
-	"os"
 	"slices"
 
 	"github.com/sillen102/simba"
@@ -56,6 +54,7 @@ func (GetUserError) ErrorDocs() []simbaErrors.ErrorDoc {
 
 var errNoRows = errors.New("no rows")
 
+// returns a user by ID.
 func getUser(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*simba.Response[User], GetUserError) {
 	switch req.Params.ID {
 	case "1":
@@ -69,9 +68,6 @@ func getUser(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*si
 }
 
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	slog.SetDefault(logger)
-
 	app := simba.Default()
 	app.Router.GET("/users/{id}", simba.Handle(getUser))
 	app.Start()

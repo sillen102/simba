@@ -41,6 +41,10 @@ run = [
     "nilaway -test=false ./..."
 ]
 
+[tasks.check]
+description = "Run all checks such as lint and format"
+run = { tasks = ["format", "lint", "test"] }
+
 [tasks.format]
 description = "Format Go code"
 # gofmt walks directories, not modules, so this covers telemetry, websocket and examples too.

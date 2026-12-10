@@ -412,6 +412,18 @@ func strictBodyHandler(_ context.Context, _ *simba.Request[StrictBody, simba.NoP
 	return &simba.Response[StrictResponse]{Status: http.StatusOK}, nil
 }
 
+type StrictOptionalAddress struct {
+	Zip string `json:"zip"`
+}
+
+type StrictOptionalBody struct {
+	Address simba.Optional[StrictOptionalAddress] `json:"address"`
+}
+
+func strictOptionalHandler(_ context.Context, _ *simba.Request[StrictOptionalBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+	return &simba.Response[simba.NoBody]{Status: http.StatusNoContent}, nil
+}
+
 func strictAuthBodyHandler(_ context.Context, _ *simba.Request[StrictBody, simba.NoParams], _ *simbaTest.User) (*simba.Response[StrictResponse], error) {
 	return &simba.Response[StrictResponse]{Status: http.StatusOK}, nil
 }
@@ -472,6 +484,21 @@ func TestOpenAPIRequestBodyAdditionalProperties(t *testing.T) {
 			schema:             "SimbaTestStrictBody",
 			property:           "labels",
 			expected:           map[string]any{"type": "string"},
+		},
+		{
+			name:               "struct inside an Optional is closed",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.PATCH("/optional", simba.Handle(strictOptionalHandler)) },
+			schema:             "SimbaTestStrictOptionalAddress",
+			expected:           false,
+		},
+		{
+			name:               "Optional property itself is left as T or null",
+			allowUnknownFields: false,
+			register:           func(r *simba.Router) { r.PATCH("/optional", simba.Handle(strictOptionalHandler)) },
+			schema:             "SimbaTestStrictOptionalBody",
+			property:           "address",
+			expected:           nil,
 		},
 		{
 			name:               "explicit additionalProperties tag wins",

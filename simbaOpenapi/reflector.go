@@ -25,18 +25,22 @@ func GetReflector() (*openapi31.Reflector, error) {
 		}
 
 		if v, ok := params.Field.Tag.Lookup("validate"); ok {
-			if strings.Contains(v, "required") {
+			if hasTag(v, "required") {
 				setIsRequired(params)
 			}
 
-			if strings.Contains(v, MIN) {
+			if hasTag(v, "notnull") {
+				removeNull(params.PropertySchema)
+			}
+
+			if hasTag(v, MIN) {
 				err := setMinProperty(params, v)
 				if err != nil {
 					return err
 				}
 			}
 
-			if strings.Contains(v, MAX) {
+			if hasTag(v, MAX) {
 				err := setMaxProperty(params, v)
 				if err != nil {
 					return err
@@ -49,14 +53,42 @@ func GetReflector() (*openapi31.Reflector, error) {
 	return r, nil
 }
 
+// hasTag reports whether the validate tag v has the tag name, with or without a parameter.
+func hasTag(v, name string) bool {
+	for part := range strings.SplitSeq(v, ",") {
+		if p, _, _ := strings.Cut(part, "="); p == name {
+			return true
+		}
+	}
+	return false
+}
+
 func setIsRequired(params jsonschema.InterceptPropParams) {
 	params.ParentSchema.Required = append(params.ParentSchema.Required, params.Name)
 }
 
+// removeNull drops null from a property schema: from its type, or the {type: null} branch of its oneOf
+// (an Optional of a schema component).
+func removeNull(s *jsonschema.Schema) {
+	if s.Type != nil {
+		s.RemoveType(jsonschema.Null)
+	}
+	oneOf := s.OneOf[:0]
+	for _, branch := range s.OneOf {
+		if t := branch.TypeObject; t == nil || t.Type == nil || t.Type.SimpleTypes == nil || *t.Type.SimpleTypes != jsonschema.Null {
+			oneOf = append(oneOf, branch)
+		}
+	}
+	s.OneOf = oneOf
+	if len(oneOf) == 1 && oneOf[0].TypeObject != nil && oneOf[0].TypeObject.Ref != nil {
+		s.Ref, s.OneOf = oneOf[0].TypeObject.Ref, nil
+	}
+}
+
 func setMinProperty(params jsonschema.InterceptPropParams, v string) error {
-	switch {
-	case hasSimpleType(params):
-		switch *params.PropertySchema.Type.SimpleTypes {
+	switch t, ok := simpleType(params); {
+	case ok:
+		switch t {
 		case jsonschema.String:
 			val, err := parseTagInt(v, MIN)
 			if err != nil {
@@ -81,13 +113,6 @@ func setMinProperty(params jsonschema.InterceptPropParams, v string) error {
 		case jsonschema.Boolean, jsonschema.Null, jsonschema.Object:
 			return nil
 		}
-	case isSliceArrayType(params):
-		val, err := parseTagInt(v, MIN)
-		if err != nil {
-			return err
-		}
-		params.PropertySchema.MinItems = val
-		return nil
 	default:
 		val, err := parseTagFloat(v, MIN)
 		if err != nil {
@@ -101,9 +126,9 @@ func setMinProperty(params jsonschema.InterceptPropParams, v string) error {
 }
 
 func setMaxProperty(params jsonschema.InterceptPropParams, v string) error {
-	switch {
-	case params.PropertySchema.Type != nil && params.PropertySchema.Type.SimpleTypes != nil:
-		switch *params.PropertySchema.Type.SimpleTypes {
+	switch t, ok := simpleType(params); {
+	case ok:
+		switch t {
 		case jsonschema.String:
 			val, err := parseTagInt(v, MAX)
 			if err != nil {
@@ -128,13 +153,6 @@ func setMaxProperty(params jsonschema.InterceptPropParams, v string) error {
 		case jsonschema.Boolean, jsonschema.Null, jsonschema.Object:
 			return nil
 		}
-	case isSliceArrayType(params):
-		val, err := parseTagInt(v, MAX)
-		if err != nil {
-			return err
-		}
-		params.PropertySchema.MaxItems = &val
-		return nil
 	default:
 		val, err := parseTagFloat(v, MAX)
 		if err != nil {
@@ -147,14 +165,21 @@ func setMaxProperty(params jsonschema.InterceptPropParams, v string) error {
 	return nil
 }
 
-func hasSimpleType(params jsonschema.InterceptPropParams) bool {
-	return params.PropertySchema.Type != nil && params.PropertySchema.Type.SimpleTypes != nil
-}
-
-func isSliceArrayType(params jsonschema.InterceptPropParams) bool {
-	return params.PropertySchema.Type != nil &&
-		len(params.PropertySchema.Type.SliceOfSimpleTypeValues) > 0 &&
-		params.PropertySchema.Type.SliceOfSimpleTypeValues[0] == jsonschema.Array
+// simpleType returns the type of a property schema, ignoring null: string for [string, null].
+func simpleType(params jsonschema.InterceptPropParams) (jsonschema.SimpleType, bool) {
+	t := params.PropertySchema.Type
+	if t == nil {
+		return "", false
+	}
+	if t.SimpleTypes != nil {
+		return *t.SimpleTypes, true
+	}
+	for _, st := range t.SliceOfSimpleTypeValues {
+		if st != jsonschema.Null {
+			return st, true
+		}
+	}
+	return "", false
 }
 
 // parseTagInt extracts a named value from a validate tag string (e.g. "required,min=5,max=10")

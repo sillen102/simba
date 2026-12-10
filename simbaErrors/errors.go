@@ -12,7 +12,6 @@ import (
 
 	"github.com/sillen102/simba/logging"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/validation"
 )
 
 // Reason is a machine-readable, stable error code, written to the `reason` member of the problem body.
@@ -316,16 +315,16 @@ func toFieldErrors(details any) ([]FieldError, bool) {
 	switch d := details.(type) {
 	case []FieldError:
 		return d, true
-	case []validation.ValidationError:
+	case []ValidationError:
 		return fromValidation(d), true
-	case validation.ValidationErrors:
+	case ValidationErrors:
 		return fromValidation(d), true
 	default:
 		return nil, false
 	}
 }
 
-func fromValidation(errs []validation.ValidationError) []FieldError {
+func fromValidation(errs []ValidationError) []FieldError {
 	out := make([]FieldError, len(errs))
 	for i, e := range errs {
 		out[i] = FieldError{Field: e.Field, Detail: e.Err}

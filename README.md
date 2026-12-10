@@ -122,6 +122,36 @@ func getUser(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*si
 app.Router.GET("/users/{id}", simba.Handle(getUser))
 ```
 
+## Partial updates
+
+A pointer field cannot tell an omitted JSON member from an explicit `null`: both leave it nil. `simba.Optional[T]` keeps three states, so a PATCH handler can apply only the fields the client sent:
+
+```go
+type UpdateUser struct {
+    Name     simba.Optional[string] `json:"name" validate:"notnull,min=2"` // may be omitted, not cleared
+    Nickname simba.Optional[string] `json:"nickname" validate:"max=20"`    // null clears it
+}
+
+func updateUser(ctx context.Context, req *simba.Request[UpdateUser, UserParams]) (*simba.Response[User], error) {
+    if name, ok := req.Body.Name.Get(); ok { // set to a value
+        user.Name = name
+    }
+    if req.Body.Nickname.IsNull() { // explicit null
+        user.Nickname = nil
+    }
+    // ...
+}
+```
+
+- `simba.Some(v)`, `simba.Null[T]()` and the zero value (omitted) build one; `IsSet`, `IsNull`, `Get` and `ValueOr` read it.
+- Validation tags apply to the value and are skipped when the field is omitted or null. `notnull` rejects an explicit null. `required_if` and the other conditional `required_*`/`excluded_*` tags treat null as no value. A plain `required` panics at registration: use `T` for a field that must be set.
+- `default:"..."` fills an omitted field, never an explicit null.
+- The OpenAPI schema is `T` plus null: `type: [string, "null"]`, or `oneOf` with `{type: null}` for a struct with its own component.
+- In responses, tag fields `omitzero` to leave an omitted `Optional` out (`omitempty` would drop `null` too).
+- JSON bodies only: params refuse `Optional`, use a pointer there.
+
+See [examples/patch](examples/patch/main.go).
+
 ---
 
 ## Errors
@@ -159,7 +189,7 @@ How the members are chosen, first match wins (providers are found anywhere in th
 - `status`: a `*SimbaError`, a `StatusCodeProvider`, else 500.
 - `reason`: an `ErrorCodeProvider`, `(*SimbaError).WithReason`, else the status text without spaces (`BadRequest`, `InternalServerError`, ...).
 - `detail`: a `PublicMessageProvider` (a `*SimbaError` is one), else `an unexpected error occurred`.
-- `errors`: `DetailProvider.Details()` (`(*SimbaError).WithDetails`) when it is `[]validation.ValidationError`, `validation.ValidationErrors` or `[]simbaErrors.FieldError`. Other values are logged at debug level and dropped.
+- `errors`: `DetailProvider.Details()` (`(*SimbaError).WithDetails`) when it is `[]simbaErrors.ValidationError`, `simbaErrors.ValidationErrors` or `[]simbaErrors.FieldError`. Other values are logged at debug level and dropped.
 
 ### Typed handler errors
 
