@@ -147,7 +147,7 @@ func updateUser(ctx context.Context, req *simba.Request[UpdateUser, UserParams])
 - Validation tags apply to the value and are skipped when the field is omitted or null. `notnull` rejects an explicit null. `required_if` and the other conditional `required_*`/`excluded_*` tags treat null as no value. A plain `required` panics at registration: use `T` for a field that must be set.
 - `default:"..."` fills an omitted field, never an explicit null.
 - The OpenAPI schema is `T` plus null: `type: [string, "null"]`, or `oneOf` with `{type: null}` for a struct with its own component.
-- In responses, tag fields `omitzero` to leave an omitted `Optional` out (`omitempty` would drop `null` too).
+- In responses, tag fields `omitzero` to leave an omitted `Optional` out. `omitempty` panics at registration, on request and response bodies: it would drop `null` and `""` too. The `omitempty` validate tag is fine and allows an empty value.
 - JSON bodies only: params refuse `Optional`, use a pointer there.
 
 See [examples/patch](examples/patch/main.go).

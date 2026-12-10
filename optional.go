@@ -21,7 +21,8 @@ const (
 //
 // The zero value is omitted. Decoding sets null for an explicit JSON null and a value otherwise;
 // an omitted member is never touched. Encoding writes null for omitted and null, so give response
-// fields the omitzero option to leave an omitted Optional out (omitempty would drop null as well).
+// fields the omitzero option to leave an omitted Optional out. The omitempty option panics at
+// registration: encoding/json ignores it, and encoding/json/v2 would drop null and "" as well.
 //
 // Validation tags apply to the value and are skipped when the field is omitted or null. The
 // notnull tag rejects an explicit null; the conditional required_* and excluded_* tags count null

@@ -30,6 +30,7 @@ type optPatch struct {
 	Owner   simba.Optional[*optAddress]       `json:"owner"`
 	Meta    map[string]simba.Optional[string] `json:"meta"`
 	Note    simba.Optional[string]            `json:"note" validate:"excluded_if=Status open"`
+	Code    simba.Optional[string]            `json:"code" validate:"omitempty,min=3"`
 }
 
 func TestOptionalStates(t *testing.T) {
@@ -124,6 +125,10 @@ func TestOptionalValidation(t *testing.T) {
 		{name: "required_if not triggered", patch: optPatch{Status: simba.Some("open")}},
 		{name: "excluded_if with value", patch: optPatch{Status: simba.Some("open"), Note: simba.Some("x")}, want: []string{"note"}},
 		{name: "excluded_if with null", patch: optPatch{Status: simba.Some("open"), Note: simba.Null[string]()}},
+		{name: "omitempty skips null", patch: optPatch{Code: simba.Null[string]()}},
+		{name: "omitempty allows an empty value", patch: optPatch{Code: simba.Some("")}},
+		{name: "omitempty still validates a non-empty value", patch: optPatch{Code: simba.Some("ab")}, want: []string{"code"}},
+		{name: "omitempty with a valid value", patch: optPatch{Code: simba.Some("abc")}},
 		{name: "nested struct path", patch: optPatch{Address: simba.Some(optAddress{Zip: "1"})}, want: []string{"address.zip"}},
 		{name: "slice of optional", patch: optPatch{Tags: []simba.Optional[string]{simba.Null[string](), simba.Some("nope")}}, want: []string{"tags[1]"}},
 		{name: "optional of slice", patch: optPatch{Roles: simba.Some([]string{"admin", "root"})}, want: []string{"roles[1]"}},
@@ -186,6 +191,70 @@ func TestOptionalParamPanics(t *testing.T) {
 	simba.Handle(func(ctx context.Context, req *simba.Request[simba.NoBody, params]) (*simba.Response[simba.NoBody], error) {
 		return nil, nil
 	})
+}
+
+func TestOptionalJSONOmitemptyPanics(t *testing.T) {
+	t.Parallel()
+
+	type withOmitempty struct {
+		Name simba.Optional[string] `json:"name,omitempty"`
+	}
+	type nested struct {
+		Items []withOmitempty `json:"items"`
+	}
+	type withOmitzero struct {
+		Name simba.Optional[string] `json:"name,omitzero"`
+	}
+
+	tests := []struct {
+		name     string
+		register func()
+		panics   bool
+	}{
+		{
+			name: "request body",
+			register: func() {
+				simba.Handle(func(ctx context.Context, req *simba.Request[withOmitempty, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+					return nil, nil
+				})
+			},
+			panics: true,
+		},
+		{
+			name: "response body, nested in a slice",
+			register: func() {
+				simba.Handle(func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[nested], error) {
+					return nil, nil
+				})
+			},
+			panics: true,
+		},
+		{
+			name: "omitzero is fine",
+			register: func() {
+				simba.Handle(func(ctx context.Context, req *simba.Request[withOmitzero, simba.NoParams]) (*simba.Response[withOmitzero], error) {
+					return nil, nil
+				})
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			defer func() {
+				r := recover()
+				if !tt.panics {
+					assert.Nil(t, r)
+					return
+				}
+				assert.NotNil(t, r)
+				assert.Contains(t, "omitempty is not supported on Optional, use omitzero", r.(string))
+			}()
+			tt.register()
+		})
+	}
 }
 
 type optDefaults struct {
