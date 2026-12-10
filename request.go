@@ -17,7 +17,6 @@ import (
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/simbaErrors"
-	"github.com/sillen102/simba/validation"
 )
 
 // closeRequestBody automatically closes the Request body after processing.
@@ -94,7 +93,7 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 		}
 	}
 
-	if validationErrors := validation.ValidateStruct(validationTarget); len(validationErrors) > 0 {
+	if validationErrors := ValidateStruct(validationTarget); len(validationErrors) > 0 {
 		return simbaErrors.NewSimbaError(
 			http.StatusBadRequest,
 			"request validation failed",

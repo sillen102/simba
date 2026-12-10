@@ -1,16 +1,16 @@
-package validation_test
+package simba_test
 
 import (
 	"testing"
 
+	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/simbaTest/assert"
-	"github.com/sillen102/simba/validation"
 )
 
 func TestValidateStruct_NilRequestReturnsNil(t *testing.T) {
 	t.Parallel()
 
-	assert.Nil(t, validation.ValidateStruct(nil))
+	assert.Nil(t, simba.ValidateStruct(nil))
 }
 
 func TestValidateStruct_ValidStructReturnsNil(t *testing.T) {
@@ -21,7 +21,7 @@ func TestValidateStruct_ValidStructReturnsNil(t *testing.T) {
 		Age  int    `json:"age" validate:"gte=0"`
 	}
 
-	errors := validation.ValidateStruct(validRequest{
+	errors := simba.ValidateStruct(validRequest{
 		Name: "Jane",
 		Age:  42,
 	})
@@ -36,7 +36,7 @@ func TestValidateStruct_UsesJsonTagForFieldName(t *testing.T) {
 		FirstName string `json:"first_name" validate:"required"`
 	}
 
-	errors := validation.ValidateStruct(request{})
+	errors := simba.ValidateStruct(request{})
 
 	assert.NotNil(t, errors)
 	assert.Equal(t, 1, len(errors))
@@ -51,7 +51,7 @@ func TestValidateStruct_FallsBackToStructFieldNameWithoutJsonTag(t *testing.T) {
 		FirstName string `validate:"required"`
 	}
 
-	errors := validation.ValidateStruct(request{})
+	errors := simba.ValidateStruct(request{})
 
 	assert.NotNil(t, errors)
 	assert.Equal(t, 1, len(errors))
@@ -67,10 +67,28 @@ func TestValidateStruct_PointerInputUsesJsonTagFieldName(t *testing.T) {
 	}
 
 	req := &request{}
-	errors := validation.ValidateStruct(req)
+	errors := simba.ValidateStruct(req)
 
 	assert.NotNil(t, errors)
 	assert.Equal(t, 1, len(errors))
 	assert.Equal(t, "email", errors[0].Field)
 	assert.NotEqual(t, "", errors[0].Err)
+}
+
+func TestValidateStruct_ReportsPathWithoutRoot(t *testing.T) {
+	t.Parallel()
+
+	type address struct {
+		Zip string `json:"zip" validate:"len=5"`
+	}
+	type request struct {
+		Address address  `json:"address"`
+		Roles   []string `json:"roles" validate:"dive,oneof=admin user"`
+	}
+
+	errors := simba.ValidateStruct(&request{Address: address{Zip: "1"}, Roles: []string{"admin", "root"}})
+
+	assert.Equal(t, 2, len(errors))
+	assert.Equal(t, "address.zip", errors[0].Field)
+	assert.Equal(t, "roles[1]", errors[1].Field)
 }

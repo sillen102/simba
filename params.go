@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/sillen102/simba/simbaErrors"
-	"github.com/sillen102/simba/validation"
 )
 
 // ParseAndValidateParams creates a new instance of the parameter struct,
@@ -33,7 +32,7 @@ func ParseAndValidateParams[Params any](r *http.Request) (Params, error) {
 	validationErrors := paramPlanFor(t).bind(r, reflect.ValueOf(&instance).Elem())
 
 	if len(validationErrors) == 0 {
-		if valErrs := validation.ValidateStruct(instance); len(valErrs) > 0 {
+		if valErrs := ValidateStruct(instance); len(valErrs) > 0 {
 			validationErrors = append(validationErrors, valErrs...)
 		}
 	}
@@ -49,11 +48,13 @@ func ParseAndValidateParams[Params any](r *http.Request) (Params, error) {
 	return instance, nil
 }
 
-// prepareBinding builds the parameter plan for Params and the default plan for Body, so that invalid
-// tags panic when the handler is created instead of on the first request.
+// prepareBinding builds the parameter plan for Params and the default plan for Body, and registers their
+// Optional types with the validator, so that invalid tags panic when the handler is created instead of
+// on the first request.
 func prepareBinding[Body, Params any]() {
 	if t := reflect.TypeFor[Params](); t.Kind() == reflect.Struct {
 		paramPlanFor(t)
+		registerValidationTypes(t)
 	}
 	t := reflect.TypeFor[Body]()
 	for t.Kind() == reflect.Pointer {
@@ -61,6 +62,7 @@ func prepareBinding[Body, Params any]() {
 	}
 	if t.Kind() == reflect.Struct {
 		bodyDefaultsFor(t)
+		registerValidationTypes(t)
 	}
 }
 
@@ -140,6 +142,10 @@ func (p *paramPlan) addFields(root reflect.Type, rootValue reflect.Value, st ref
 			continue
 		}
 
+		if field.Type.Implements(optionalValueType) {
+			panic(fmt.Sprintf("simba: parameter %s.%s: Optional is only supported in JSON bodies, use a pointer for a parameter that may be absent", root, field.Name))
+		}
+
 		pf := paramField{
 			index:   index,
 			source:  source,
@@ -200,18 +206,18 @@ func getFieldName(field reflect.StructField) string {
 }
 
 // bind sets the fields of v (a Params struct) from r and returns the binding errors.
-func (p *paramPlan) bind(r *http.Request, v reflect.Value) []validation.ValidationError {
+func (p *paramPlan) bind(r *http.Request, v reflect.Value) []simbaErrors.ValidationError {
 	var query url.Values
 	if p.hasQuery {
 		query = r.URL.Query()
 	}
 
-	var errs []validation.ValidationError
+	var errs []simbaErrors.ValidationError
 	for i := range p.fields {
 		f := &p.fields[i]
 		fieldValue := v.FieldByIndex(f.index)
 
-		var err *validation.ValidationError
+		var err *simbaErrors.ValidationError
 		switch f.source {
 		case sourceHeader:
 			err = f.setOne(fieldValue, r.Header.Get(f.name))
@@ -260,7 +266,7 @@ func (f *paramField) setDefault(fieldValue reflect.Value) {
 }
 
 // setOne sets a single value. An empty value leaves a non-slice field unset.
-func (f *paramField) setOne(fieldValue reflect.Value, value string) *validation.ValidationError {
+func (f *paramField) setOne(fieldValue reflect.Value, value string) *simbaErrors.ValidationError {
 	if f.isSlice {
 		return f.set(fieldValue, []string{value})
 	}
@@ -268,18 +274,18 @@ func (f *paramField) setOne(fieldValue reflect.Value, value string) *validation.
 		return nil
 	}
 	if err := f.convert(fieldValue, value); err != nil {
-		return &validation.ValidationError{Field: f.errName, Err: err.Error()}
+		return &simbaErrors.ValidationError{Field: f.errName, Err: err.Error()}
 	}
 	return nil
 }
 
 // set sets one or more values. Empty values are left as the zero value.
-func (f *paramField) set(fieldValue reflect.Value, values []string) *validation.ValidationError {
+func (f *paramField) set(fieldValue reflect.Value, values []string) *simbaErrors.ValidationError {
 	if !f.isSlice {
 		if len(values) == 1 {
 			return f.setOne(fieldValue, values[0])
 		}
-		return &validation.ValidationError{
+		return &simbaErrors.ValidationError{
 			Field: f.errName,
 			Err:   fmt.Sprintf("unsupported field type: %v", f.kind),
 		}
@@ -291,7 +297,7 @@ func (f *paramField) set(fieldValue reflect.Value, values []string) *validation.
 			continue
 		}
 		if err := f.convert(slice.Index(i), value); err != nil {
-			return &validation.ValidationError{Field: f.errName, Err: err.Error()}
+			return &simbaErrors.ValidationError{Field: f.errName, Err: err.Error()}
 		}
 	}
 	fieldValue.Set(slice)
@@ -391,10 +397,18 @@ func mustParseDefault(owner reflect.Type, field reflect.StructField, defaultTag 
 	return v
 }
 
-// parseDefault parses a default tag into a value of type t. A pointer gets a new value; comma-separated
-// values fill a slice.
-func parseDefault(t reflect.Type, defaultTag, format, fieldName string) (reflect.Value, *validation.ValidationError) {
+// parseDefault parses a default tag into a value of type t. A pointer gets a new value, an Optional a set
+// value; comma-separated values fill a slice.
+func parseDefault(t reflect.Type, defaultTag, format, fieldName string) (reflect.Value, *simbaErrors.ValidationError) {
 	v := reflect.New(t).Elem()
+	if o, ok := v.Interface().(optionalValue); ok {
+		inner, err := parseDefault(o.innerType(), defaultTag, format, fieldName)
+		if err != nil {
+			return v, err
+		}
+		v.Set(reflect.ValueOf(o.someOf(inner.Interface())))
+		return v, nil
+	}
 	if t.Kind() == reflect.Pointer {
 		elem, err := parseDefault(t.Elem(), defaultTag, format, fieldName)
 		if err != nil {
@@ -410,12 +424,12 @@ func parseDefault(t reflect.Type, defaultTag, format, fieldName string) (reflect
 		elemType = t.Elem()
 	}
 	if f.convert = newConverter(elemType, format, fieldName); f.convert == nil {
-		return v, &validation.ValidationError{Field: fieldName, Err: fmt.Sprintf("unsupported field type: %v", t)}
+		return v, &simbaErrors.ValidationError{Field: fieldName, Err: fmt.Sprintf("unsupported field type: %v", t)}
 	}
 	return v, f.set(v, strings.Split(defaultTag, ","))
 }
 
-// cloneValue copies pointers and slices so that requests never share a default.
+// cloneValue copies pointers, slices and the value of an Optional so that requests never share a default.
 // ponytail: shallow below that level (e.g. a TextUnmarshaler struct holding a map); deep-copy if one shows up.
 func cloneValue(v reflect.Value) reflect.Value {
 	switch v.Kind() {
@@ -435,6 +449,14 @@ func cloneValue(v reflect.Value) reflect.Value {
 			c.Index(i).Set(cloneValue(v.Index(i)))
 		}
 		return c
+	case reflect.Struct:
+		// A default Optional is always set, so its validation value is the value.
+		if o, ok := v.Interface().(optionalValue); ok {
+			if inner := reflect.ValueOf(o.validationValue()); inner.IsValid() && inner.Type() == o.innerType() {
+				return reflect.ValueOf(o.someOf(cloneValue(inner).Interface()))
+			}
+		}
+		return v
 	default:
 		return v
 	}
