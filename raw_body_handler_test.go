@@ -49,7 +49,7 @@ func TestRawBodyHandler(t *testing.T) {
 		app.Router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Equal(t, "{\"message\":\"success\"}\n", w.Body.String())
+		assert.Equal(t, "{\"message\":\"success\"}", w.Body.String())
 		assert.Equal(t, "header-value", w.Header().Get("My-Header"))
 		cookie := w.Result().Cookies()[0].Value
 		assert.Equal(t, "cookie-value", cookie)

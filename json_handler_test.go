@@ -57,7 +57,7 @@ func TestJsonHandler(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
-		assert.Equal(t, "{\"message\":\"success\"}\n", w.Body.String())
+		assert.Equal(t, "{\"message\":\"success\"}", w.Body.String())
 		assert.Equal(t, "header-value", w.Header().Get("My-Header"))
 		cookie := w.Result().Cookies()[0].Value
 		assert.Equal(t, "cookie-value", cookie)
@@ -599,4 +599,41 @@ func TestDefaultValuesOnRequestBody(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+}
+
+func TestResponseEncodingUsesJSONv2(t *testing.T) {
+	t.Parallel()
+
+	type body struct {
+		Items []string `json:"items"`
+		Count int      `json:"count,omitempty"`
+		HTML  string   `json:"html"`
+	}
+
+	serve := func(b body) *httptest.ResponseRecorder {
+		app := simba.New(settings.WithLogger(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))))
+		app.Router.GET("/x", simba.Handle(func(ctx context.Context, req *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[body], error) {
+			return &simba.Response[body]{Body: b}, nil
+		}))
+		w := httptest.NewRecorder()
+		app.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/x", nil))
+		return w
+	}
+
+	t.Run("v2 defaults", func(t *testing.T) {
+		t.Parallel()
+
+		w := serve(body{HTML: "<b>&</b>"})
+		assert.Equal(t, http.StatusOK, w.Code)
+		// nil slice is [], omitempty keeps 0, HTML characters are not escaped, no trailing newline.
+		assert.Equal(t, `{"items":[],"count":0,"html":"<b>&</b>"}`, w.Body.String())
+	})
+
+	t.Run("encoding error is a 500", func(t *testing.T) {
+		t.Parallel()
+
+		w := serve(body{HTML: "\xff"})
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Equal(t, simbaErrors.ProblemContentType, w.Header().Get("Content-Type"))
+	})
 }

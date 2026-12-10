@@ -1,7 +1,7 @@
 package simba
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"reflect"
 
@@ -75,9 +75,15 @@ func writeResponse[ResponseBody any](w http.ResponseWriter, r *http.Request, res
 	}
 }
 
-// writeJSON is a helper function for writing JSON responses.
+// writeJSON writes v as a JSON response. It encodes before writing the header, so that an encoding
+// error can still be answered with a 500.
 func writeJSON(w http.ResponseWriter, status int, v any) error {
+	body, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	return json.NewEncoder(w).Encode(v)
+	_, err = w.Write(body)
+	return err
 }

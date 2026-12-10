@@ -96,7 +96,7 @@ func TestOptionalEncode(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, want, string(b))
 
-	// Responses are written with encoding/json.
+	// encoding/json, for callers that still encode with v1.
 	b, err = jsonv1.Marshal(in)
 	assert.NoError(t, err)
 	assert.Equal(t, want, string(b))

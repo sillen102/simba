@@ -1,7 +1,7 @@
 package simbaErrors
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -215,7 +215,7 @@ func NewErrorResponse(r *http.Request, status int, reason Reason, detail string)
 func WriteErrorResponse(w http.ResponseWriter, resp *ErrorResponse) error {
 	w.Header().Set("Content-Type", ProblemContentType)
 	w.WriteHeader(resp.Status)
-	return json.NewEncoder(w).Encode(resp)
+	return json.MarshalWrite(w, resp)
 }
 
 // WriteError writes err as a problem details response. It logs the full error at error level, but the body only
