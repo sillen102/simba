@@ -87,6 +87,8 @@ The request body type picks how the body is read:
 | `io.ReadCloser` | the raw body, unread |
 | `*multipart.Reader` | a `multipart/form-data` reader; the handler reads the parts |
 
+Request and response bodies are encoded with `encoding/json/v2` and its defaults: a nil slice or map is written as `[]` or `{}`, `omitempty` only leaves out values that encode as `null`, `""`, `{}` or `[]` (use `omitzero` to leave out `0` and `false`), and HTML characters are not escaped.
+
 The response sets the status, headers and cookies. If `Status` is omitted, Simba uses 200 when there is a body and 204 when there is none:
 
 ```go

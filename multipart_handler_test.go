@@ -60,7 +60,7 @@ func TestMultipartHandler(t *testing.T) {
 
 		assert.Equal(t, http.StatusAccepted, w.Code)
 		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
-		assert.Equal(t, "{\"message\":\"success\"}\n", w.Body.String())
+		assert.Equal(t, "{\"message\":\"success\"}", w.Body.String())
 		assert.Equal(t, "header-value", w.Header().Get("My-Header"))
 		cookie := w.Result().Cookies()[0].Value
 		assert.Equal(t, "cookie-value", cookie)
