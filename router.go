@@ -317,7 +317,11 @@ func (r *Router) mountDocsUIEndpoint() {
 	}
 
 	if r.docsSettings.MountDocsUIEndpoint {
-		r.Mux.Handle(fmt.Sprintf("%s %s", http.MethodGet, r.docsSettings.DocsUIPath), simbaOpenapi.ScalarDocsHandler(simbaOpenapi.DocsParams{
+		docsHandler := simbaOpenapi.ScalarDocsHandler
+		if r.docsSettings.DocsUI == settings.SwaggerUI {
+			docsHandler = simbaOpenapi.SwaggerUIDocsHandler
+		}
+		r.Mux.Handle(fmt.Sprintf("%s %s", http.MethodGet, r.docsSettings.DocsUIPath), docsHandler(simbaOpenapi.DocsParams{
 			OpenAPIPath: r.docsSettings.OpenAPIFilePath,
 			DocsPath:    r.docsSettings.DocsUIPath,
 			ServiceName: r.docsSettings.ServiceName,

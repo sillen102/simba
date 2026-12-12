@@ -347,7 +347,7 @@ logging.From(ctx).Info("handling request")
 
 ## OpenAPI
 
-The spec is served at `/openapi.yml` and Scalar docs at `/docs`:
+The spec is served at `/openapi.yml` and Scalar docs at `/docs`. Pick Swagger UI instead with `settings.WithDocsUI(settings.SwaggerUI)` or `SIMBA_DOCS_UI=SwaggerUI` ([examples/swaggerui](examples/swaggerui/main.go)). `settings.WithMountDocsUIEndpoint(false)` turns the UI off and keeps the spec:
 
 ```go
 app.Settings.Docs.OpenAPIPath = "/openapi.yml"
