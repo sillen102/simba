@@ -6,7 +6,7 @@ Instructions for AI coding agents working in this repository.
 
 All tools are pinned in `mise.toml`. Run them through mise (`mise exec -- <tool>` or an activated mise shell) so the pinned versions are used.
 
-The repo is a Go workspace (`go.work`) with separate modules: `.` (root), `telemetry`, `websocket` and `examples`. Run gremlins and go-crap from inside each module you changed. Running go-crap from the repo root on nested-module packages reports their coverage wrongly (often 0%).
+The repo is a Go workspace (`go.work`) with separate modules: `.` (root), `telemetry`, `websocket` and `examples`. The `examples` module is exempt from go-crap and gremlins: skip both for changes there. For the other modules, run gremlins and go-crap from inside each module you changed. Running go-crap from the repo root on nested-module packages reports their coverage wrongly (often 0%).
 
 ## Required checks for every code change
 
@@ -48,16 +48,14 @@ Use `gremlins` to check that the tests actually catch changes in behaviour.
 Always scope gremlins to your changes with `--diff main`. Gremlins then mutates only lines changed since the merge base with `main`, uncommitted edits included. Run it from inside each module you changed:
 
 ```sh
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.relative GIT_CONFIG_VALUE_0=true
-gremlins unleash . --diff main --timeout-coefficient 60                              # changed code only
-gremlins unleash . --diff main --timeout-coefficient 60 -o /tmp/gremlins-report.json # with machine-readable report
+gremlins unleash . --diff main                                   # changed code only
+gremlins unleash . --diff main -o /tmp/gremlins-report.json      # with machine-readable report
 ```
 
-- Always pass `--timeout-coefficient 60`. Gremlins sets each mutant's timeout to the coverage run's time multiplied by this number. The coverage run often comes from Go's test cache and takes well under a second, while every mutant has to be recompiled, so the default (3) marks hundreds of mutants `TIMED OUT` without their tests ever finishing. Neither `.gremlins.yaml` nor the `GREMLINS_*` environment variables take effect for this setting; only the flag does.
-- The `GIT_CONFIG_*` variables turn on git's `diff.relative`. Without them, gremlins matches git's repo-root paths against module-relative paths, so in `telemetry`, `websocket` and `examples` it mutates the wrong lines (for example, root `handler.go` changes land on `websocket/handler.go`).
+- Needs gremlins 0.8.0 or newer. Older versions count crashed or unbuildable test runs as `KILLED`, test `package main` folders with the wrong package's tests, and mis-scope `--diff` in nested modules. If `gremlins --version` or `mise ls` shows an older version, run `mise upgrade`.
 - In the root module, also pass `-E '^(telemetry|websocket|examples)/'`. Otherwise gremlins also mutates the nested modules' files, which the root module's tests can't cover, and reports them as `NOT COVERED`. This exclude is required, so the "no excludes" rule below doesn't apply to it.
-
-- To iterate on one package without `--diff` (for example, after adding tests for code that hasn't changed), pass its folder: `gremlins unleash ./simbaErrors --timeout-coefficient 60`. For the root package's own files only, use `gremlins unleash . -E '/'`.
+- To iterate on one package without `--diff` (for example, after adding tests for code that hasn't changed), pass its folder: `gremlins unleash ./simbaErrors`. For the root package's own files only, use `gremlins unleash . -E '/'`.
+- `TIMED OUT` means the mutant made the tests hang, so the tests did notice it; treat it like `KILLED`.
 
 Run gremlins on a whole module without `--diff` only when explicitly asked for a full run.
 
