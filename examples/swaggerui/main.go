@@ -26,6 +26,7 @@ func greet(ctx context.Context, req *simba.Request[simba.NoBody, Params]) (*simb
 
 // Serves Swagger UI instead of Scalar at http://localhost:9999/docs.
 // The same can be set with SIMBA_DOCS_UI=SwaggerUI or `docs-ui: SwaggerUI` in YAML.
+// Use settings.Redoc (SIMBA_DOCS_UI=Redoc) for Redoc instead.
 // To serve only the spec at /openapi.json without any UI, use settings.WithMountDocsUIEndpoint(false).
 func main() {
 	app := simba.Default(settings.WithDocsUI(settings.SwaggerUI))

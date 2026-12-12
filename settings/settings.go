@@ -293,8 +293,8 @@ func Load(opts ...Option) (*Simba, error) {
 		opt(work)
 	}
 
-	if work.DocsUI != Scalar && work.DocsUI != SwaggerUI {
-		return nil, fmt.Errorf("invalid docs UI %q: must be %q or %q", work.DocsUI, Scalar, SwaggerUI)
+	if work.DocsUI != Scalar && work.DocsUI != SwaggerUI && work.DocsUI != Redoc {
+		return nil, fmt.Errorf("invalid docs UI %q: must be %q, %q or %q", work.DocsUI, Scalar, SwaggerUI, Redoc)
 	}
 
 	logger := work.Logger
@@ -343,4 +343,6 @@ const (
 	Scalar DocsUI = "Scalar"
 	// SwaggerUI renders the documentation with Swagger UI.
 	SwaggerUI DocsUI = "SwaggerUI"
+	// Redoc renders the documentation with Redoc.
+	Redoc DocsUI = "Redoc"
 )

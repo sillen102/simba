@@ -317,9 +317,14 @@ func (r *Router) mountDocsUIEndpoint() {
 	}
 
 	if r.docsSettings.MountDocsUIEndpoint {
-		docsHandler := simbaOpenapi.ScalarDocsHandler
-		if r.docsSettings.DocsUI == settings.SwaggerUI {
+		var docsHandler func(simbaOpenapi.DocsParams) http.HandlerFunc
+		switch r.docsSettings.DocsUI {
+		case settings.SwaggerUI:
 			docsHandler = simbaOpenapi.SwaggerUIDocsHandler
+		case settings.Redoc:
+			docsHandler = simbaOpenapi.RedocDocsHandler
+		default:
+			docsHandler = simbaOpenapi.ScalarDocsHandler
 		}
 		r.Mux.Handle(fmt.Sprintf("%s %s", http.MethodGet, r.docsSettings.DocsUIPath), docsHandler(simbaOpenapi.DocsParams{
 			OpenAPIPath: r.docsSettings.OpenAPIFilePath,
