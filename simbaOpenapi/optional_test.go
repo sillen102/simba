@@ -11,7 +11,7 @@ import (
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 	"github.com/sillen102/simba/simbaTest"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 type optionalAddress struct {

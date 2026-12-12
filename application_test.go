@@ -18,7 +18,7 @@ import (
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestDefaultApplication(t *testing.T) {
@@ -32,10 +32,10 @@ func TestDefaultApplication(t *testing.T) {
 	app.Router.GET("/test", simba.Handle(handler))
 
 	t.Run("creates default application", func(t *testing.T) {
-		assert.Assert(t, app != nil)
-		assert.Assert(t, app.Server != nil)
-		assert.Assert(t, app.Router != nil)
-		assert.Assert(t, app.Settings != nil)
+		assert.True(t, app != nil)
+		assert.True(t, app.Server != nil)
+		assert.True(t, app.Router != nil)
+		assert.True(t, app.Settings != nil)
 	})
 
 	t.Run("adds default endpoints", func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestDefaultApplication(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		// Check if the middleware is applied by verifying the presence of a request ID header
-		assert.Assert(t, w.Header().Get(simbaContext.TraceIDHeader) != "")
+		assert.True(t, w.Header().Get(simbaContext.TraceIDHeader) != "")
 	})
 }
 
@@ -71,10 +71,10 @@ func TestNewApplication(t *testing.T) {
 		}
 		app := simba.New(opts...)
 
-		assert.Assert(t, app != nil)
-		assert.Assert(t, app.Server != nil)
-		assert.Assert(t, app.Router != nil)
-		assert.Assert(t, app.Settings != nil)
+		assert.True(t, app != nil)
+		assert.True(t, app.Server != nil)
+		assert.True(t, app.Router != nil)
+		assert.True(t, app.Settings != nil)
 		assert.Equal(t, "localhost:8080", app.Server.Addr)
 	})
 }
@@ -111,8 +111,8 @@ func TestApplicationRegisterShutdownHook(t *testing.T) {
 		})
 
 		err := app.Stop()
-		assert.Assert(t, err != nil)
-		assert.Assert(t, errors.Is(err, expectedErr))
+		assert.True(t, err != nil)
+		assert.True(t, errors.Is(err, expectedErr))
 	})
 
 	t.Run("accepts function without context and error", func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestApplicationRegisterShutdownHook(t *testing.T) {
 
 		err := app.Stop()
 		assert.Nil(t, err)
-		assert.Assert(t, called)
+		assert.True(t, called)
 	})
 
 	t.Run("accepts function with context only", func(t *testing.T) {
@@ -138,7 +138,7 @@ func TestApplicationRegisterShutdownHook(t *testing.T) {
 
 		err := app.Stop()
 		assert.Nil(t, err)
-		assert.Assert(t, called)
+		assert.True(t, called)
 	})
 
 	t.Run("accepts function with arbitrary parameters", func(t *testing.T) {
@@ -158,7 +158,7 @@ func TestApplicationRegisterShutdownHook(t *testing.T) {
 		app := simba.New()
 
 		defer func() {
-			assert.Assert(t, recover() != nil)
+			assert.True(t, recover() != nil)
 		}()
 
 		app.RegisterShutdownHook("invalid")

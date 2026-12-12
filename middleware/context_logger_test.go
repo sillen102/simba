@@ -11,7 +11,7 @@ import (
 	"github.com/sillen102/simba/logging"
 	"github.com/sillen102/simba/middleware"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestContextLogger(t *testing.T) {
@@ -24,7 +24,7 @@ func TestContextLogger(t *testing.T) {
 
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctxLogger := logging.From(r.Context())
-			assert.Assert(t, ctxLogger != nil)
+			assert.True(t, ctxLogger != nil)
 			w.WriteHeader(http.StatusOK)
 		})
 
@@ -54,6 +54,6 @@ func TestContextLogger(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		logOutput := buf.String()
-		assert.Assert(t, bytes.Contains([]byte(logOutput), []byte(`"test log"`)))
+		assert.True(t, bytes.Contains([]byte(logOutput), []byte(`"test log"`)))
 	})
 }

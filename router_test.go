@@ -15,7 +15,7 @@ import (
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 // TODO: Add more tests
@@ -648,7 +648,7 @@ func TestRouter_NoBodyResponseDocumentedAs204(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, `"204"`, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"204"`)
 }
 
 func TestRouter_DocsUI(t *testing.T) {

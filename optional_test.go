@@ -11,7 +11,7 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/simbaErrors"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 type optAddress struct {
@@ -170,7 +170,7 @@ func TestOptionalRequiredPanics(t *testing.T) {
 	defer func() {
 		r := recover()
 		assert.NotNil(t, r)
-		assert.Contains(t, "required is not supported on Optional", r.(string))
+		assert.Contains(t, r.(string), "required is not supported on Optional")
 	}()
 	simba.Handle(func(ctx context.Context, req *simba.Request[body, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
 		return nil, nil
@@ -186,7 +186,7 @@ func TestOptionalParamPanics(t *testing.T) {
 	defer func() {
 		r := recover()
 		assert.NotNil(t, r)
-		assert.Contains(t, "Optional is only supported in JSON bodies", r.(string))
+		assert.Contains(t, r.(string), "Optional is only supported in JSON bodies")
 	}()
 	simba.Handle(func(ctx context.Context, req *simba.Request[simba.NoBody, params]) (*simba.Response[simba.NoBody], error) {
 		return nil, nil
@@ -250,7 +250,7 @@ func TestOptionalJSONOmitemptyPanics(t *testing.T) {
 					return
 				}
 				assert.NotNil(t, r)
-				assert.Contains(t, "omitempty is not supported on Optional, use omitzero", r.(string))
+				assert.Contains(t, r.(string), "omitempty is not supported on Optional, use omitzero")
 			}()
 			tt.register()
 		})
@@ -311,8 +311,8 @@ func TestOptionalHandler(t *testing.T) {
 
 		w := postOptional(t, `{"name":"ab","email":null}`, func(optDefaults) { t.Error("handler called") })
 		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
-		assert.Contains(t, `"field":"name"`, w.Body.String())
-		assert.Contains(t, `"field":"email"`, w.Body.String())
+		assert.Contains(t, w.Body.String(), `"field":"name"`)
+		assert.Contains(t, w.Body.String(), `"field":"email"`)
 	})
 
 	t.Run("type mismatch names the field and the value type", func(t *testing.T) {

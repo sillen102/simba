@@ -13,7 +13,7 @@ import (
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 	"github.com/sillen102/simba/simbaTest"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/swaggest/openapi-go/openapi31"
@@ -343,7 +343,7 @@ func TestTags(t *testing.T) {
 			assert.NoError(t, err)
 			doc := unmarshalJSON(t, schema)
 
-			assert.ContainsInAnyOrder(t, tc.expected, doc.Paths.MapOfPathItemValues[path].Post.Tags)
+			assert.Subset(t, doc.Paths.MapOfPathItemValues[path].Post.Tags, tc.expected)
 		})
 	}
 }
@@ -771,7 +771,7 @@ func TestValidateRequiredField(t *testing.T) {
 	assert.NoError(t, err)
 	doc := unmarshalJSON(t, schema)
 
-	assert.Contains(t, []string{"name"}, doc.Components.Schemas["SimbaOpenapiTestReqBody"]["required"])
+	assert.Contains(t, doc.Components.Schemas["SimbaOpenapiTestReqBody"]["required"], "name")
 }
 
 func TestValidateMinField(t *testing.T) {
@@ -1059,13 +1059,13 @@ func TestErrorResponsesUseProblemJSON(t *testing.T) {
 	for k := range props {
 		got = append(got, k)
 	}
-	assert.ContainsOnlyInAnyOrder(t, []string{"type", "title", "status", "detail", "reason", "timestamp", "traceId", "errors"}, got)
+	assert.ElementsMatch(t, []string{"type", "title", "status", "detail", "reason", "timestamp", "traceId", "errors"}, got)
 
 	var required []string
 	for _, r := range problem["required"].([]any) {
 		required = append(required, r.(string))
 	}
-	assert.ContainsOnlyInAnyOrder(t, []string{"type", "title", "status", "detail", "reason", "timestamp"}, required)
+	assert.ElementsMatch(t, []string{"type", "title", "status", "detail", "reason", "timestamp"}, required)
 
 	for name, p := range props {
 		desc, _ := p.(map[string]any)["description"].(string)
@@ -1085,5 +1085,5 @@ func TestErrorResponsesUseProblemJSON(t *testing.T) {
 	for _, r := range fieldError["required"].([]any) {
 		fieldRequired = append(fieldRequired, r.(string))
 	}
-	assert.ContainsOnlyInAnyOrder(t, []string{"field", "detail"}, fieldRequired)
+	assert.ElementsMatch(t, []string{"field", "detail"}, fieldRequired)
 }

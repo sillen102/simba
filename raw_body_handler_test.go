@@ -15,7 +15,7 @@ import (
 	"github.com/sillen102/simba/auth"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestRawBodyHandler(t *testing.T) {

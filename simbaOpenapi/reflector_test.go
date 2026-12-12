@@ -10,7 +10,7 @@ import (
 	"github.com/sillen102/simba/mimetypes"
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 func noBodyHandler(_ context.Context, _ *simba.Request[simba.NoBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {

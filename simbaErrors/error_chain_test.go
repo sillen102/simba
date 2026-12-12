@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/sillen102/simba/simbaErrors"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 // domainErr carries status, reason and public message, like an application error type.

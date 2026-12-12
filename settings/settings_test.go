@@ -2,7 +2,7 @@ package settings_test
 
 import (
 	"github.com/sillen102/simba/settings"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 	"log/slog"
 	"os"
 	"testing"

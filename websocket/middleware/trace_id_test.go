@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
 	"github.com/sillen102/simba/websocket/middleware"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestWebSocketTraceID(t *testing.T) {

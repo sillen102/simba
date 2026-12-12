@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestRoundDuration(t *testing.T) {
