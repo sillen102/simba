@@ -247,7 +247,7 @@ func TestProblemDetails_JSONBody(t *testing.T) {
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Authorization", "Bearer tok")
 			w, _, typed := serve(t, k, nil, okAuth(), req)
-			assertProblem(t, w, http.StatusBadRequest, "Validation")
+			assertProblem(t, w, http.StatusUnprocessableEntity, "Validation")
 			assert.Equal(t, 1, len(typed.Errors))
 			assert.Equal(t, "name", typed.Errors[0].Field)
 		})

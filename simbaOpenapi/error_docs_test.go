@@ -112,7 +112,7 @@ func TestErrorDocs_DefaultsReplacedOnlyWhereDeclared(t *testing.T) {
 
 	assert.Equal(t, "address is not valid", responses["422"]["description"])
 	assert.Equal(t, []string{"BadAddress"}, exampleKeys(problemMedia(t, responses["422"])))
-	assert.Equal(t, "Request failed validation, or its body or Content-Type header is malformed", responses["400"]["description"])
+	assert.Equal(t, "Request body is malformed, or a parameter or the Content-Type header is invalid", responses["400"]["description"])
 	assert.Equal(t, []string{"InvalidContentType", "InvalidRequest", "Validation"}, exampleKeys(problemMedia(t, responses["400"])))
 	_, has500 := responses["500"]
 	assert.False(t, has500, "Simba never returns 500 itself")

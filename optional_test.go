@@ -310,7 +310,7 @@ func TestOptionalHandler(t *testing.T) {
 		t.Parallel()
 
 		w := postOptional(t, `{"name":"ab","email":null}`, func(optDefaults) { t.Error("handler called") })
-		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 		assert.Contains(t, `"field":"name"`, w.Body.String())
 		assert.Contains(t, `"field":"email"`, w.Body.String())
 	})
