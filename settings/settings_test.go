@@ -262,7 +262,7 @@ func TestWithDocsUI(t *testing.T) {
 
 func TestLoadInvalidDocsUI(t *testing.T) {
 	t.Parallel()
-	_, err := settings.Load(settings.WithDocsUI("Redoc"))
+	_, err := settings.Load(settings.WithDocsUI("Unknown"))
 	assert.Error(t, err)
 }
 

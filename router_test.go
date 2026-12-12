@@ -649,6 +649,7 @@ func TestRouter_DocsUI(t *testing.T) {
 	for ui, marker := range map[settings.DocsUI]string{
 		settings.Scalar:    "@scalar/api-reference",
 		settings.SwaggerUI: "SwaggerUIBundle",
+		settings.Redoc:     "redoc.standalone.js",
 	} {
 		t.Run(string(ui), func(t *testing.T) {
 			t.Parallel()
