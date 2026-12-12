@@ -14,8 +14,8 @@ import (
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
 	simbawebsocket "github.com/sillen102/simba/websocket"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/coder/websocket"
 )
@@ -1024,7 +1024,7 @@ func TestHandler_Middleware(t *testing.T) {
 
 		// Send 3 messages
 		for i := 0; i < 3; i++ {
-			err = conn.Write(context.Background(), websocket.MessageText, []byte(fmt.Sprintf("message %d", i)))
+			err = conn.Write(context.Background(), websocket.MessageText, fmt.Appendf(nil, "message %d", i))
 			assert.NoError(t, err)
 		}
 
@@ -1136,7 +1136,7 @@ func TestHandler_Middleware(t *testing.T) {
 
 		// Send 3 messages
 		for i := 0; i < 3; i++ {
-			err = conn.Write(context.Background(), websocket.MessageText, []byte(fmt.Sprintf("message %d", i)))
+			err = conn.Write(context.Background(), websocket.MessageText, fmt.Appendf(nil, "message %d", i))
 			assert.NoError(t, err)
 		}
 

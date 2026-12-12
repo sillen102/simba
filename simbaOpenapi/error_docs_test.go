@@ -13,7 +13,7 @@ import (
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 	"github.com/sillen102/simba/simbaTest"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 const errorDocsPath = "/test/{id}"
@@ -88,7 +88,7 @@ func TestErrorDocs_ReasonsPerStatus(t *testing.T) {
 	assert.Equal(t, []string{"AgencyNotFound", "UserNotFound"}, exampleKeys(media))
 
 	example := media["examples"].(map[string]any)["UserNotFound"].(map[string]any)["value"].(map[string]any)
-	assert.Equal[any](t, map[string]any{
+	assert.Equal(t, map[string]any{
 		"type":      "about:blank",
 		"title":     "Not Found",
 		"status":    float64(404),

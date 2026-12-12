@@ -10,8 +10,8 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
-	"github.com/sillen102/simba/simbaTest/assert"
 	"github.com/sillen102/simba/websocket"
+	"github.com/stretchr/testify/assert"
 )
 
 // Test types for callbacks tests

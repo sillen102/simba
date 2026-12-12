@@ -11,8 +11,8 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/auth"
-	"github.com/sillen102/simba/simbaTest/assert"
 	simbawebsocket "github.com/sillen102/simba/websocket"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/coder/websocket"
 )

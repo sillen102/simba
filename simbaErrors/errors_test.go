@@ -15,7 +15,7 @@ import (
 
 	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/simbaErrors"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 // codedErr implements ErrorCodeProvider.
@@ -236,11 +236,11 @@ func TestWriteError(t *testing.T) {
 				assert.True(t, present, "required member %q missing", required)
 			}
 
-			assert.Equal[any](t, "about:blank", raw["type"])
-			assert.Equal[any](t, tt.wantTitle, raw["title"])
-			assert.Equal[any](t, float64(tt.wantStatus), raw["status"])
-			assert.Equal[any](t, tt.wantDetail, raw["detail"])
-			assert.Equal[any](t, tt.wantReason, raw["reason"])
+			assert.Equal(t, "about:blank", raw["type"])
+			assert.Equal(t, tt.wantTitle, raw["title"])
+			assert.Equal(t, float64(tt.wantStatus), raw["status"])
+			assert.Equal(t, tt.wantDetail, raw["detail"])
+			assert.Equal(t, tt.wantReason, raw["reason"])
 
 			ts, ok := raw["timestamp"].(string)
 			assert.True(t, ok)
@@ -253,7 +253,7 @@ func TestWriteError(t *testing.T) {
 			if tt.traceID == "" {
 				assert.False(t, hasTrace)
 			} else {
-				assert.Equal[any](t, tt.traceID, traceID)
+				assert.Equal(t, tt.traceID, traceID)
 			}
 
 			errs, hasErrs := raw["errors"]

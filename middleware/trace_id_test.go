@@ -10,7 +10,7 @@ import (
 	"github.com/sillen102/simba/middleware"
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestTraceID(t *testing.T) {
@@ -19,7 +19,7 @@ func TestTraceID(t *testing.T) {
 	t.Run("generates new trace ID", func(t *testing.T) {
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			traceID := r.Context().Value(simbaContext.TraceIDKey).(string)
-			assert.Assert(t, traceID != "")
+			assert.True(t, traceID != "")
 			w.WriteHeader(http.StatusOK)
 		})
 
@@ -29,7 +29,7 @@ func TestTraceID(t *testing.T) {
 		middleware.TraceID(handler).ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Assert(t, w.Header().Get(simbaContext.TraceIDHeader) != "")
+		assert.True(t, w.Header().Get(simbaContext.TraceIDHeader) != "")
 
 		// Generated trace IDs are time-ordered UUIDv7
 		id, err := uuid.Parse(w.Header().Get(simbaContext.TraceIDHeader))

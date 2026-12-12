@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestWithExistingOrNewTraceID(t *testing.T) {
@@ -17,8 +17,8 @@ func TestWithExistingOrNewTraceID(t *testing.T) {
 		ctxWithTraceID := simbaContext.WithExistingOrNewTraceID(ctx)
 
 		traceID, ok := ctxWithTraceID.Value(simbaContext.TraceIDKey).(string)
-		assert.Assert(t, ok)
-		assert.Assert(t, traceID != "")
+		assert.True(t, ok)
+		assert.True(t, traceID != "")
 
 		// Generated trace IDs are time-ordered UUIDv7
 		id, err := uuid.Parse(traceID)
@@ -31,8 +31,8 @@ func TestWithExistingOrNewTraceID(t *testing.T) {
 		ctxWithTraceID := simbaContext.WithExistingOrNewTraceID(ctx)
 
 		traceID, ok := ctxWithTraceID.Value(simbaContext.TraceIDKey).(string)
-		assert.Assert(t, ok)
-		assert.Assert(t, traceID != "")
+		assert.True(t, ok)
+		assert.True(t, traceID != "")
 
 		// Generated trace IDs are time-ordered UUIDv7
 		id, err := uuid.Parse(traceID)
@@ -46,7 +46,7 @@ func TestWithExistingOrNewTraceID(t *testing.T) {
 		ctxWithTraceID := simbaContext.WithExistingOrNewTraceID(ctx)
 
 		traceID, ok := ctxWithTraceID.Value(simbaContext.TraceIDKey).(string)
-		assert.Assert(t, ok)
+		assert.True(t, ok)
 		assert.Equal(t, existingTraceID, traceID)
 	})
 }
@@ -60,7 +60,7 @@ func TestWithTraceID(t *testing.T) {
 		ctxWithTraceID := simbaContext.WithTraceID(ctx, providedTraceID)
 
 		traceID, ok := ctxWithTraceID.Value(simbaContext.TraceIDKey).(string)
-		assert.Assert(t, ok)
+		assert.True(t, ok)
 		assert.Equal(t, providedTraceID, traceID)
 	})
 }

@@ -18,7 +18,7 @@ import (
 	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 type coded struct{}
@@ -116,10 +116,10 @@ func assertProblem(t *testing.T, w *httptest.ResponseRecorder, status int, reaso
 	assert.Equal(t, "application/problem+json", w.Header().Get("Content-Type"))
 	var raw map[string]any
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
-	assert.Equal[any](t, "about:blank", raw["type"])
-	assert.Equal[any](t, http.StatusText(status), raw["title"])
-	assert.Equal[any](t, float64(status), raw["status"])
-	assert.Equal[any](t, reason, raw["reason"])
+	assert.Equal(t, "about:blank", raw["type"])
+	assert.Equal(t, http.StatusText(status), raw["title"])
+	assert.Equal(t, float64(status), raw["status"])
+	assert.Equal(t, reason, raw["reason"])
 	for _, removed := range []string{"error", "path", "method", "requestId", "errorCode", "message", "details"} {
 		_, ok := raw[removed]
 		assert.False(t, ok, "removed member %q present", removed)
@@ -352,7 +352,7 @@ func TestProblemDetails_EmbeddedParamValidation(t *testing.T) {
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &typed))
 	assert.Equal(t, 2, len(typed.Errors))
 	fields := []string{typed.Errors[0].Field, typed.Errors[1].Field}
-	assert.ContainsOnlyInAnyOrder(t, []string{"page", "size"}, fields)
+	assert.ElementsMatch(t, []string{"page", "size"}, fields)
 }
 
 func TestProblemTypeBase_Router(t *testing.T) {

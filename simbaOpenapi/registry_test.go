@@ -10,7 +10,7 @@ import (
 	"github.com/sillen102/simba/simbaOpenapi"
 	"github.com/sillen102/simba/simbaOpenapi/openapiModels"
 	"github.com/sillen102/simba/simbaTest"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 // registeredHandler is documented here in source as well, to verify that
@@ -95,7 +95,7 @@ func TestRegisteredHandlerDocs(t *testing.T) {
 
 			op := unmarshalJSON(t, schema).Paths.MapOfPathItemValues[path].Post
 			assert.Equal(t, tc.id, *op.ID)
-			assert.ContainsInAnyOrder(t, tc.tags, op.Tags)
+			assert.Subset(t, op.Tags, tc.tags)
 			assert.Equal(t, tc.summary, *op.Summary)
 			if tc.description != "" {
 				assert.Equal(t, tc.description, *op.Description)

@@ -12,7 +12,7 @@ import (
 
 	"github.com/sillen102/simba/middleware"
 	"github.com/sillen102/simba/simbaContext"
-	"github.com/sillen102/simba/simbaTest/assert"
+	"github.com/stretchr/testify/assert"
 )
 
 type testHandler struct {
@@ -65,10 +65,10 @@ func TestPanicRecovery(t *testing.T) {
 		assert.Equal(t, "Internal Server Error\n", w.Body.String())
 		assert.Equal(t, "text/plain; charset=utf-8", w.Header().Get("Content-Type"))
 
-		assert.Assert(t, len(handler.logs) > 0, "Expected logs to be recorded")
+		assert.True(t, len(handler.logs) > 0, "Expected logs to be recorded")
 		logMsg := handler.logs[0]
-		assert.Assert(t, strings.Contains(logMsg, "error=test panic"), "Log should contain panic message")
-		assert.Assert(t, strings.Contains(logMsg, "stacktrace="), "Log should contain stack trace")
+		assert.True(t, strings.Contains(logMsg, "error=test panic"), "Log should contain panic message")
+		assert.True(t, strings.Contains(logMsg, "stacktrace="), "Log should contain stack trace")
 	})
 
 	t.Run("recovers from panic and logs stack trace (JSON format)", func(t *testing.T) {
@@ -94,7 +94,7 @@ func TestPanicRecovery(t *testing.T) {
 
 		// Verify the structure
 		assert.Equal(t, "test panic", logEntry["error"])
-		assert.Assert(t, logEntry["stacktrace"] != nil, "Should have stacktrace")
+		assert.True(t, logEntry["stacktrace"] != nil, "Should have stacktrace")
 	})
 
 	t.Run("does not interfere with normal requests", func(t *testing.T) {
