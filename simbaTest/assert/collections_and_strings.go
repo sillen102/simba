@@ -81,14 +81,7 @@ func Contains(t interface {
 	t.Helper()
 
 	if collection == nil {
-		message := fmt.Sprintf("Cannot check if nil contains '%v'", item)
-		if len(msgAndArgs) > 0 {
-			if msgFormat, ok := msgAndArgs[0].(string); ok {
-				customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-				message = fmt.Sprintf("%s (Cannot check if nil contains '%v')", customMsg, item)
-			}
-		}
-		t.Errorf(message)
+		t.Errorf(withCustomMessage(fmt.Sprintf("Cannot check if nil contains '%v'", item), msgAndArgs))
 		return false
 	}
 
@@ -96,134 +89,122 @@ func Contains(t interface {
 
 	switch v.Kind() {
 	case reflect.String:
-		// Handle string containing substring case
-		str := collection.(string)
-
-		// Check if item is a single string
-		itemStr, ok := item.(string)
-		if ok {
-			if strings.Contains(str, itemStr) {
-				return true
-			}
-
-			message := fmt.Sprintf("Expected '%s' to contain '%s'", str, itemStr)
-			if len(msgAndArgs) > 0 {
-				if msgFormat, ok := msgAndArgs[0].(string); ok {
-					customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-					message = fmt.Sprintf("%s (Expected '%s' to contain '%s')", customMsg, str, itemStr)
-				}
-			}
-			t.Errorf(message)
-			return false
-		}
-
-		// Check if item is a slice of strings
-		itemVal := reflect.ValueOf(item)
-		if itemVal.Kind() == reflect.Slice || itemVal.Kind() == reflect.Array {
-			allFound := true
-			missing := []any{}
-
-			for i := 0; i < itemVal.Len(); i++ {
-				element := itemVal.Index(i).Interface()
-				elemStr, ok := element.(string)
-				if !ok {
-					t.Errorf("For string contains check, slice elements must be strings")
-					return false
-				}
-
-				if !strings.Contains(str, elemStr) {
-					allFound = false
-					missing = append(missing, elemStr)
-				}
-			}
-
-			if allFound {
-				return true
-			}
-
-			message := fmt.Sprintf("Expected '%s' to contain elements %v, missing %v", str, item, missing)
-			if len(msgAndArgs) > 0 {
-				if msgFormat, ok := msgAndArgs[0].(string); ok {
-					customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-					message = fmt.Sprintf("%s (%s)", customMsg, message)
-				}
-			}
-			t.Errorf(message)
-			return false
-		}
-
-		t.Errorf("For string contains check, item must be a string or slice of strings")
-		return false
-
+		return containsInString(t, collection.(string), item, msgAndArgs)
 	case reflect.Slice, reflect.Array:
-		// Check if item is a single element in the collection
-		itemVal := reflect.ValueOf(item)
-		if itemVal.Kind() != reflect.Slice && itemVal.Kind() != reflect.Array {
-			// Search for a single item in the collection
-			length := v.Len()
-			for i := 0; i < length; i++ {
-				if reflect.DeepEqual(v.Index(i).Interface(), item) {
-					return true
-				}
-			}
-			message := fmt.Sprintf("Expected %v to contain '%v'", collection, item)
-			if len(msgAndArgs) > 0 {
-				if msgFormat, ok := msgAndArgs[0].(string); ok {
-					customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-					message = fmt.Sprintf("%s (Expected %v to contain '%v')", customMsg, collection, item)
-				}
-			}
-			t.Errorf(message)
-			return false
-		} else {
-			// Check if the collection contains a sequence (item is a slice/array)
-			itemLen := itemVal.Len()
-			if itemLen == 0 {
-				return true // Empty sequence is always contained
-			}
-
-			collectionLen := v.Len()
-			if itemLen > collectionLen {
-				message := fmt.Sprintf("Expected %v to contain %v, but collection is shorter", collection, item)
-				if len(msgAndArgs) > 0 {
-					if msgFormat, ok := msgAndArgs[0].(string); ok {
-						customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-						message = fmt.Sprintf("%s (Expected %v to contain %v, but collection is shorter)", customMsg, collection, item)
-					}
-				}
-				t.Errorf(message)
-				return false
-			}
-
-			// Check for consecutive sequence
-			for i := 0; i <= collectionLen-itemLen; i++ {
-				match := true
-				for j := 0; j < itemLen; j++ {
-					if !reflect.DeepEqual(v.Index(i+j).Interface(), itemVal.Index(j).Interface()) {
-						match = false
-						break
-					}
-				}
-				if match {
-					return true
-				}
-			}
-
-			message := fmt.Sprintf("Expected %v to contain sequence %v", collection, item)
-			if len(msgAndArgs) > 0 {
-				if msgFormat, ok := msgAndArgs[0].(string); ok {
-					customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-					message = fmt.Sprintf("%s (Expected %v to contain sequence %v)", customMsg, collection, item)
-				}
-			}
-			t.Errorf(message)
-			return false
+		if isList(reflect.ValueOf(item)) {
+			return containsSequence(t, v, item, msgAndArgs)
 		}
-
+		return containsElement(t, v, item, msgAndArgs)
 	default:
 		t.Errorf("Cannot check contains on type %T", collection)
 		return false
 	}
+}
+
+// reporter is the subset of testing.TB used by the assert helpers.
+type reporter = interface {
+	Errorf(format string, args ...any)
+	Helper()
+}
+
+// isList reports whether v is a slice or an array.
+func isList(v reflect.Value) bool {
+	return v.Kind() == reflect.Slice || v.Kind() == reflect.Array
+}
+
+// allStrings reports whether every element of the slice or array v is a string.
+func allStrings(v reflect.Value) bool {
+	for i := 0; i < v.Len(); i++ {
+		if _, ok := v.Index(i).Interface().(string); !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// containsInString checks that str contains item, which is a string or a slice/array of strings.
+func containsInString(t reporter, str string, item any, msgAndArgs []any) bool {
+	t.Helper()
+
+	if itemStr, ok := item.(string); ok {
+		if strings.Contains(str, itemStr) {
+			return true
+		}
+		t.Errorf(withCustomMessage(fmt.Sprintf("Expected '%s' to contain '%s'", str, itemStr), msgAndArgs))
+		return false
+	}
+
+	itemVal := reflect.ValueOf(item)
+	if !isList(itemVal) {
+		t.Errorf("For string contains check, item must be a string or slice of strings")
+		return false
+	}
+
+	missing := []any{}
+	for i := 0; i < itemVal.Len(); i++ {
+		elemStr, ok := itemVal.Index(i).Interface().(string)
+		if !ok {
+			t.Errorf("For string contains check, slice elements must be strings")
+			return false
+		}
+		if !strings.Contains(str, elemStr) {
+			missing = append(missing, elemStr)
+		}
+	}
+
+	if len(missing) == 0 {
+		return true
+	}
+
+	t.Errorf(withCustomMessage(fmt.Sprintf("Expected '%s' to contain elements %v, missing %v", str, item, missing), msgAndArgs))
+	return false
+}
+
+// containsElement checks that the slice or array v contains item.
+func containsElement(t reporter, v reflect.Value, item any, msgAndArgs []any) bool {
+	t.Helper()
+
+	for i := 0; i < v.Len(); i++ {
+		if reflect.DeepEqual(v.Index(i).Interface(), item) {
+			return true
+		}
+	}
+
+	t.Errorf(withCustomMessage(fmt.Sprintf("Expected %v to contain '%v'", v.Interface(), item), msgAndArgs))
+	return false
+}
+
+// containsSequence checks that the slice or array v contains the slice or array item as a consecutive sequence.
+func containsSequence(t reporter, v reflect.Value, item any, msgAndArgs []any) bool {
+	t.Helper()
+
+	itemVal := reflect.ValueOf(item)
+	itemLen := itemVal.Len()
+	collectionLen := v.Len()
+	if itemLen > collectionLen {
+		t.Errorf(withCustomMessage(fmt.Sprintf("Expected %v to contain %v, but collection is shorter", v.Interface(), item), msgAndArgs))
+		return false
+	}
+
+	// An empty sequence matches at offset 0.
+	for i := 0; i <= collectionLen-itemLen; i++ {
+		if sequenceAt(v, itemVal, i) {
+			return true
+		}
+	}
+
+	t.Errorf(withCustomMessage(fmt.Sprintf("Expected %v to contain sequence %v", v.Interface(), item), msgAndArgs))
+	return false
+}
+
+// sequenceAt reports whether seq appears in v starting at offset.
+func sequenceAt(v, seq reflect.Value, offset int) bool {
+	for j := 0; j < seq.Len(); j++ {
+		if !reflect.DeepEqual(v.Index(offset+j).Interface(), seq.Index(j).Interface()) {
+			return false
+		}
+	}
+	return true
 }
 
 // ContainsInAnyOrder checks if the actual slice contains all elements from the expected slice in any order.
@@ -285,121 +266,85 @@ func ContainsAnyOf(t interface {
 	t.Helper()
 
 	if collection == nil {
-		message := fmt.Sprintf("Cannot check if nil contains any elements from '%v'", expected)
-		if len(msgAndArgs) > 0 {
-			if msgFormat, ok := msgAndArgs[0].(string); ok {
-				customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-				message = fmt.Sprintf("%s (Cannot check if nil contains any elements from '%v')", customMsg, expected)
-			}
-		}
-		t.Errorf(message)
+		t.Errorf(withCustomMessage(fmt.Sprintf("Cannot check if nil contains any elements from '%v'", expected), msgAndArgs))
 		return false
 	}
 
 	expectedVal := reflect.ValueOf(expected)
 	collectionVal := reflect.ValueOf(collection)
 
-	// Case 1: Expected is a slice and collection is a single value (non-string)
-	if (expectedVal.Kind() == reflect.Slice || expectedVal.Kind() == reflect.Array) &&
-		collectionVal.Kind() != reflect.Slice && collectionVal.Kind() != reflect.Array {
-
-		// If collection is a string, check if any element from expected is contained in the string
-		if collectionVal.Kind() == reflect.String {
-			collectionStr := collection.(string)
-			allStrings := true
-
-			for i := 0; i < expectedVal.Len(); i++ {
-				if _, ok := expectedVal.Index(i).Interface().(string); !ok {
-					allStrings = false
-					break
-				}
-			}
-
-			if allStrings {
-				for i := 0; i < expectedVal.Len(); i++ {
-					elemStr := expectedVal.Index(i).Interface().(string)
-					if strings.Contains(collectionStr, elemStr) {
-						return true
-					}
-				}
-
-				message := fmt.Sprintf("Expected string '%s' to contain at least one element from %v",
-					collectionStr, expected)
-				if len(msgAndArgs) > 0 {
-					if msgFormat, ok := msgAndArgs[0].(string); ok {
-						customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-						message = fmt.Sprintf("%s (%s)", customMsg, message)
-					}
-				}
-				t.Errorf(message)
-				return false
-			}
-		}
-
-		// Compare each element in the slice to the collection value
-		for i := 0; i < expectedVal.Len(); i++ {
-			if reflect.DeepEqual(expectedVal.Index(i).Interface(), collection) {
-				return true
-			}
-		}
-
-		message := fmt.Sprintf("Expected value %v to equal at least one element from %v",
-			collection, expected)
-		if len(msgAndArgs) > 0 {
-			if msgFormat, ok := msgAndArgs[0].(string); ok {
-				customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-				message = fmt.Sprintf("%s (%s)", customMsg, message)
-			}
-		}
-		t.Errorf(message)
-		return false
+	// Case 1: Expected is a slice and collection is a single value
+	if isList(expectedVal) && !isList(collectionVal) {
+		return anyOfInValue(t, expectedVal, collection, msgAndArgs)
 	}
 
 	// Case 2: Expected is a string and collection is a slice of strings
-	if expectedStr, ok := expected.(string); ok && (collectionVal.Kind() == reflect.Slice || collectionVal.Kind() == reflect.Array) {
-		allStrings := true
-		for i := 0; i < collectionVal.Len(); i++ {
-			if _, ok := collectionVal.Index(i).Interface().(string); !ok {
-				allStrings = false
-				break
-			}
-		}
-
-		if allStrings {
-			missingChars := []rune{}
-			for _, char := range expectedStr {
-				found := false
-				for i := 0; i < collectionVal.Len(); i++ {
-					elemStr := collectionVal.Index(i).Interface().(string)
-					if strings.Contains(elemStr, string(char)) {
-						found = true
-						break
-					}
-				}
-				if !found {
-					missingChars = append(missingChars, char)
-				}
-			}
-
-			if len(missingChars) == 0 {
-				return true
-			}
-
-			message := fmt.Sprintf("Expected slice to contain all characters from '%s', missing: %v",
-				expectedStr, string(missingChars))
-			if len(msgAndArgs) > 0 {
-				if msgFormat, ok := msgAndArgs[0].(string); ok {
-					customMsg := formatMessage(msgFormat, msgAndArgs[1:]...)
-					message = fmt.Sprintf("%s (%s)", customMsg, message)
-				}
-			}
-			t.Errorf(message)
-			return false
-		}
+	if expectedStr, ok := expected.(string); ok && isList(collectionVal) && allStrings(collectionVal) {
+		return allCharsInSlice(t, expectedStr, collectionVal, msgAndArgs)
 	}
 
 	// Fall back to Contains for other cases
 	return Contains(t, expected, collection, msgAndArgs...)
+}
+
+// anyOfInValue checks that collection (a single value) equals, or as a string contains, an element of expectedVal.
+func anyOfInValue(t reporter, expectedVal reflect.Value, collection any, msgAndArgs []any) bool {
+	t.Helper()
+
+	// If collection is a string, check if any element from expected is contained in the string
+	if reflect.ValueOf(collection).Kind() == reflect.String && allStrings(expectedVal) {
+		collectionStr := collection.(string)
+		for i := 0; i < expectedVal.Len(); i++ {
+			if strings.Contains(collectionStr, expectedVal.Index(i).Interface().(string)) {
+				return true
+			}
+		}
+
+		t.Errorf(withCustomMessage(fmt.Sprintf("Expected string '%s' to contain at least one element from %v",
+			collectionStr, expectedVal.Interface()), msgAndArgs))
+		return false
+	}
+
+	// Compare each element in the slice to the collection value
+	for i := 0; i < expectedVal.Len(); i++ {
+		if reflect.DeepEqual(expectedVal.Index(i).Interface(), collection) {
+			return true
+		}
+	}
+
+	t.Errorf(withCustomMessage(fmt.Sprintf("Expected value %v to equal at least one element from %v",
+		collection, expectedVal.Interface()), msgAndArgs))
+	return false
+}
+
+// allCharsInSlice checks that every character of expectedStr appears in some string of collectionVal.
+func allCharsInSlice(t reporter, expectedStr string, collectionVal reflect.Value, msgAndArgs []any) bool {
+	t.Helper()
+
+	missingChars := []rune{}
+	for _, char := range expectedStr {
+		if !anyContains(collectionVal, string(char)) {
+			missingChars = append(missingChars, char)
+		}
+	}
+
+	if len(missingChars) == 0 {
+		return true
+	}
+
+	t.Errorf(withCustomMessage(fmt.Sprintf("Expected slice to contain all characters from '%s', missing: %v",
+		expectedStr, string(missingChars)), msgAndArgs))
+	return false
+}
+
+// anyContains reports whether any string in the slice or array v contains substr.
+func anyContains(v reflect.Value, substr string) bool {
+	for i := 0; i < v.Len(); i++ {
+		if strings.Contains(v.Index(i).Interface().(string), substr) {
+			return true
+		}
+	}
+	return false
 }
 
 // NotEmpty verifies that the collection (slice, map, string, etc.) is not empty.
@@ -449,16 +394,7 @@ func NotEmpty(t interface {
 
 // formatSliceFailureMessage creates a descriptive failure message for unequal slices.
 func formatSliceFailureMessage(reason string, expected, actual any, msgAndArgs ...any) string {
-	var msg string
-	if len(msgAndArgs) > 0 {
-		if fmtMsg, ok := msgAndArgs[0].(string); ok {
-			if len(msgAndArgs) > 1 {
-				msg = fmt.Sprintf(fmtMsg, msgAndArgs[1:]...) + "\n"
-			} else {
-				msg = fmtMsg + "\n"
-			}
-		}
-	}
+	msg := messagePrefix(msgAndArgs)
 
 	return fmt.Sprintf("%s%s\nExpected: %#v\nActual:   %#v",
 		msg,
@@ -469,13 +405,8 @@ func formatSliceFailureMessage(reason string, expected, actual any, msgAndArgs .
 
 // formatEmptyMessage creates a descriptive message for empty values.
 func formatEmptyMessage(valueDesc string, msgAndArgs ...any) string {
-	var msg string
-	if len(msgAndArgs) > 0 {
-		if msgFormat, ok := msgAndArgs[0].(string); ok {
-			message := formatMessage(msgFormat, msgAndArgs[1:]...)
-			msg = message
-			return fmt.Sprintf("%s (Got: %s)", msg, valueDesc)
-		}
+	if custom, ok := customMessage(msgAndArgs); ok {
+		return fmt.Sprintf("%s (Got: %s)", custom, valueDesc)
 	}
 	return fmt.Sprintf("Expected non-empty value, got: %s", valueDesc)
 }

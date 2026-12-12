@@ -44,7 +44,7 @@ func init() {
 		return name
 	})
 	if err := en_translations.RegisterDefaultTranslations(validate, trans); err != nil {
-		panic("failed to register default translations for validator: " + err.Error())
+		panic(fmt.Errorf("failed to register default translations for validator: %w", err))
 	}
 
 	// notnull fails only for an explicit null Optional, which the validator sees as a nil *nullMarker.
@@ -197,8 +197,8 @@ func optionalRule(owner reflect.Type, field reflect.StructField, tag string) (st
 			panic(fmt.Sprintf("simba: %s.%s: required is not supported on Optional, use the value type for a field that must be set", owner, field.Name))
 		case optional && (name == "notnull" || strings.HasPrefix(name, "required_") || strings.HasPrefix(name, "excluded_")):
 			presence = append(presence, part)
-		case optional && name == "omitnil" && len(rest) == 0:
-			// already where the rewrite puts it
+		case optional && name == "omitnil":
+			// flush puts omitnil before the tags of this level
 		default:
 			rest = append(rest, part)
 		}

@@ -276,17 +276,11 @@ func Load(opts ...Option) (*Simba, error) {
 		opt(work)
 	}
 
-	savedLogger := work.Logger
-
 	err := configloader.NewLoader(&configloader.LoaderOpts{
 		EnvGetter: work.envGetter,
 	}).Load(work)
 	if err != nil {
 		return nil, err
-	}
-
-	if savedLogger != nil {
-		work.Logger = savedLogger
 	}
 
 	for _, opt := range opts {

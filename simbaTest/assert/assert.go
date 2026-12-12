@@ -17,10 +17,8 @@ func True(t interface {
 	}
 
 	message := "Expected true, got false"
-	if len(msgAndArgs) > 0 {
-		if msgFormat, ok := msgAndArgs[0].(string); ok {
-			message = formatMessage(msgFormat, msgAndArgs[1:]...)
-		}
+	if custom, ok := customMessage(msgAndArgs); ok {
+		message = custom
 	}
 
 	t.Errorf(message)
@@ -39,10 +37,8 @@ func False(t interface {
 	}
 
 	message := "Expected false, got true"
-	if len(msgAndArgs) > 0 {
-		if msgFormat, ok := msgAndArgs[0].(string); ok {
-			message = formatMessage(msgFormat, msgAndArgs[1:]...)
-		}
+	if custom, ok := customMessage(msgAndArgs); ok {
+		message = custom
 	}
 
 	t.Errorf(message)
@@ -78,16 +74,7 @@ func NotEqual[T any](t interface {
 		return true
 	}
 
-	var msg string
-	if len(msgAndArgs) > 0 {
-		if fmtMsg, ok := msgAndArgs[0].(string); ok {
-			if len(msgAndArgs) > 1 {
-				msg = fmt.Sprintf(fmtMsg, msgAndArgs[1:]...) + "\n"
-			} else {
-				msg = fmtMsg + "\n"
-			}
-		}
-	}
+	msg := messagePrefix(msgAndArgs)
 
 	t.Errorf("%sExpected values to not be equal:\n%#v", msg, expected)
 	return false
@@ -105,16 +92,7 @@ func NoError(t interface {
 		return true
 	}
 
-	var msg string
-	if len(msgAndArgs) > 0 {
-		if fmtMsg, ok := msgAndArgs[0].(string); ok {
-			if len(msgAndArgs) > 1 {
-				msg = fmt.Sprintf(fmtMsg, msgAndArgs[1:]...) + "\n"
-			} else {
-				msg = fmtMsg + "\n"
-			}
-		}
-	}
+	msg := messagePrefix(msgAndArgs)
 
 	t.Errorf("%sExpected nil error, got: %v", msg, err)
 	return false
@@ -131,16 +109,7 @@ func Error(t interface {
 		return true
 	}
 
-	var msg string
-	if len(msgAndArgs) > 0 {
-		if fmtMsg, ok := msgAndArgs[0].(string); ok {
-			if len(msgAndArgs) > 1 {
-				msg = fmt.Sprintf(fmtMsg, msgAndArgs[1:]...) + "\n"
-			} else {
-				msg = fmtMsg + "\n"
-			}
-		}
-	}
+	msg := messagePrefix(msgAndArgs)
 
 	t.Errorf("%sExpected non-nil error, got: nil", msg)
 	return false
@@ -193,10 +162,8 @@ func Nil(t interface {
 	}
 
 	message := "Expected nil, got non-nil value"
-	if len(msgAndArgs) > 0 {
-		if msgFormat, ok := msgAndArgs[0].(string); ok {
-			message = formatMessage(msgFormat, msgAndArgs[1:]...)
-		}
+	if custom, ok := customMessage(msgAndArgs); ok {
+		message = custom
 	}
 
 	finalMessage := fmt.Sprintf("%s: %#v", message, value)
@@ -217,10 +184,8 @@ func NotNil(t interface {
 	}
 
 	message := "Expected non-nil value, got nil"
-	if len(msgAndArgs) > 0 {
-		if msgFormat, ok := msgAndArgs[0].(string); ok {
-			message = formatMessage(msgFormat, msgAndArgs[1:]...)
-		}
+	if custom, ok := customMessage(msgAndArgs); ok {
+		message = custom
 	}
 
 	t.Errorf(message)
@@ -229,21 +194,40 @@ func NotNil(t interface {
 
 // formatFailureMessage creates a descriptive failure message for unequal values.
 func formatFailureMessage(expected, actual any, msgAndArgs ...any) string {
-	var msg string
-	if len(msgAndArgs) > 0 {
-		if fmtMsg, ok := msgAndArgs[0].(string); ok {
-			if len(msgAndArgs) > 1 {
-				msg = fmt.Sprintf(fmtMsg, msgAndArgs[1:]...) + "\n"
-			} else {
-				msg = fmtMsg + "\n"
-			}
-		}
-	}
+	msg := messagePrefix(msgAndArgs)
 
 	return fmt.Sprintf("%sExpected: %#v\nActual:   %#v",
 		msg,
 		expected,
 		actual)
+}
+
+// customMessage returns the user supplied message from msgAndArgs, if the first element is a format string.
+func customMessage(msgAndArgs []any) (string, bool) {
+	if len(msgAndArgs) == 0 {
+		return "", false
+	}
+	msgFormat, ok := msgAndArgs[0].(string)
+	if !ok {
+		return "", false
+	}
+	return formatMessage(msgFormat, msgAndArgs[1:]...), true
+}
+
+// messagePrefix returns the user supplied message followed by a newline, or "" if there is none.
+func messagePrefix(msgAndArgs []any) string {
+	if custom, ok := customMessage(msgAndArgs); ok {
+		return custom + "\n"
+	}
+	return ""
+}
+
+// withCustomMessage prepends the user supplied message to message as "custom (message)".
+func withCustomMessage(message string, msgAndArgs []any) string {
+	if custom, ok := customMessage(msgAndArgs); ok {
+		return fmt.Sprintf("%s (%s)", custom, message)
+	}
+	return message
 }
 
 // formatMessage creates a formatted message from a format string and arguments.

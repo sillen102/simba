@@ -273,9 +273,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 
 	resp := NewErrorResponse(r, statusCode, reason, detail)
 	fieldErrors, supported := toFieldErrors(details)
-	if len(fieldErrors) > 0 {
-		resp.WithErrors(fieldErrors)
-	}
+	resp.WithErrors(fieldErrors) // empty or nil is omitted from the body
 	if details != nil && !supported {
 		logger.Debug("error details dropped from response body", "detailsType", fmt.Sprintf("%T", details))
 	}

@@ -14,8 +14,6 @@ func (a *Application) Start() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt)
 
-	log := a.Settings.Logger
-
 	// Create a cancellable context
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -25,6 +23,13 @@ func (a *Application) Start() {
 		<-stop
 		cancel()
 	}()
+
+	a.run(ctx)
+}
+
+// run serves until ctx is cancelled, then shuts the application down.
+func (a *Application) run(ctx context.Context) {
+	log := a.Settings.Logger
 
 	// Generate OpenAPI documentation in a goroutine
 	go func() {

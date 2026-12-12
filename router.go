@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/sillen102/simba/mimetypes"
 	"github.com/sillen102/simba/settings"
@@ -247,11 +248,9 @@ func (r *Router) HEADWithMiddleware(path string, handler Handler, middleware ...
 // WithMiddleware registers a handler for the given method and pattern wrapped with a middleware function.
 func (r *Router) WithMiddleware(method, path string, handler Handler, middleware ...func(http.Handler) http.Handler) {
 	h := handlerToHTTPHandler(handler)
-	if len(middleware) > 0 {
-		for i := len(middleware) - 1; i >= 0; i-- {
-			if middleware[i] != nil {
-				h = middleware[i](h)
-			}
+	for _, m := range slices.Backward(middleware) {
+		if m != nil {
+			h = m(h)
 		}
 	}
 	r.addRoute(method, path, h)
