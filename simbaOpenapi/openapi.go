@@ -113,9 +113,15 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 	})
 
 	responses := errorResponses{}
-	responses.addDefault(http.StatusBadRequest, "Request body contains invalid data")
-	responses.addDefault(http.StatusUnprocessableEntity, "Request body could not be processed")
-	responses.addDefault(http.StatusInternalServerError, "Unexpected error")
+	// The failures Simba itself returns while reading a request, before the handler runs.
+	responses.addDefault(http.StatusBadRequest, "Request failed validation, or its body or Content-Type header is malformed",
+		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonValidation), Detail: "request validation failed"},
+		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonInvalidRequest), Detail: "invalid request body"},
+		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonInvalidContentType), Detail: "invalid content type"},
+	)
+	responses.addDefault(http.StatusUnprocessableEntity, "Request body is valid JSON but does not match the expected shape: a value has the wrong type or format, or a field is unknown",
+		simbaErrors.ErrorDoc{Status: http.StatusUnprocessableEntity, Reason: string(simbaErrors.ReasonInvalidRequest), Detail: "invalid request body"},
+	)
 
 	// Add security if authenticated route
 	if routeInfo.AuthHandler != nil {

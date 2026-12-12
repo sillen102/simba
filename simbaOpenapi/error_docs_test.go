@@ -58,7 +58,7 @@ func problemMedia(t *testing.T, resp map[string]any) map[string]any {
 	assert.Equal(t, 1, len(content), "content types: %v", content)
 	media, ok := content["application/problem+json"].(map[string]any)
 	assert.True(t, ok, "not application/problem+json: %v", content)
-	assert.Equal[any](t, "#/components/schemas/SimbaErrorsErrorResponse", media["schema"].(map[string]any)["$ref"])
+	assert.Equal(t, "#/components/schemas/SimbaErrorsErrorResponse", media["schema"].(map[string]any)["$ref"])
 	return media
 }
 
@@ -83,7 +83,7 @@ func TestErrorDocs_ReasonsPerStatus(t *testing.T) {
 	responses := responsesOf(t, schema)
 
 	notFound := responses["404"]
-	assert.Equal[any](t, "agency missing; user missing", notFound["description"])
+	assert.Equal(t, "agency missing; user missing", notFound["description"])
 	media := problemMedia(t, notFound)
 	assert.Equal(t, []string{"AgencyNotFound", "UserNotFound"}, exampleKeys(media))
 
@@ -98,7 +98,7 @@ func TestErrorDocs_ReasonsPerStatus(t *testing.T) {
 	}, any(example))
 
 	conflict := responses["409"]
-	assert.Equal[any](t, "name taken", conflict["description"])
+	assert.Equal(t, "name taken", conflict["description"])
 	assert.Equal(t, []string{"Taken"}, exampleKeys(problemMedia(t, conflict)))
 }
 
@@ -110,10 +110,12 @@ func TestErrorDocs_DefaultsReplacedOnlyWhereDeclared(t *testing.T) {
 	}))
 	responses := responsesOf(t, schema)
 
-	assert.Equal[any](t, "address is not valid", responses["422"]["description"])
+	assert.Equal(t, "address is not valid", responses["422"]["description"])
 	assert.Equal(t, []string{"BadAddress"}, exampleKeys(problemMedia(t, responses["422"])))
-	assert.Equal[any](t, "Request body contains invalid data", responses["400"]["description"])
-	assert.Equal[any](t, "Unexpected error", responses["500"]["description"])
+	assert.Equal(t, "Request failed validation, or its body or Content-Type header is malformed", responses["400"]["description"])
+	assert.Equal(t, []string{"InvalidContentType", "InvalidRequest", "Validation"}, exampleKeys(problemMedia(t, responses["400"])))
+	_, has500 := responses["500"]
+	assert.False(t, has500, "Simba never returns 500 itself")
 }
 
 func TestErrorDocs_ReplacesAuthDefaults(t *testing.T) {
@@ -126,9 +128,9 @@ func TestErrorDocs_ReplacesAuthDefaults(t *testing.T) {
 	route.AuthModel = simbaTest.User{}
 	responses := responsesOf(t, generateRaw(t, route))
 
-	assert.Equal[any](t, "token expired", responses["401"]["description"])
+	assert.Equal(t, "token expired", responses["401"]["description"])
 	assert.Equal(t, []string{"TokenExpired"}, exampleKeys(problemMedia(t, responses["401"])))
-	assert.Equal[any](t, "Access denied", responses["403"]["description"])
+	assert.Equal(t, "Access denied", responses["403"]["description"])
 }
 
 func TestErrorDocs_MergesWithErrorComment(t *testing.T) {
@@ -140,7 +142,7 @@ func TestErrorDocs_MergesWithErrorComment(t *testing.T) {
 	}))
 	conflict := responsesOf(t, schema)["409"]
 
-	assert.Equal[any](t, "Resource already exists.; name taken", conflict["description"])
+	assert.Equal(t, "Resource already exists.; name taken", conflict["description"])
 	assert.Equal(t, []string{"NameTaken"}, exampleKeys(problemMedia(t, conflict)))
 }
 
@@ -150,7 +152,7 @@ func TestErrorDocs_DuplicatesAppearOnce(t *testing.T) {
 	doc := simbaErrors.ErrorDoc{Status: 404, Reason: "UserNotFound", Detail: "user missing"}
 	notFound := responsesOf(t, generateRaw(t, errorDocsRoute(simbaTest.NoTagsHandler, []simbaErrors.ErrorDoc{doc, doc})))["404"]
 
-	assert.Equal[any](t, "user missing", notFound["description"])
+	assert.Equal(t, "user missing", notFound["description"])
 	assert.Equal(t, []string{"UserNotFound"}, exampleKeys(problemMedia(t, notFound)))
 }
 
@@ -179,11 +181,11 @@ func TestErrorDocs_FirstDeclarationWinsForSameStatusAndReason(t *testing.T) {
 	}))
 	notFound := responsesOf(t, schema)["404"]
 
-	assert.Equal[any](t, "first detail", notFound["description"])
+	assert.Equal(t, "first detail", notFound["description"])
 	media := problemMedia(t, notFound)
 	assert.Equal(t, []string{"UserNotFound"}, exampleKeys(media))
 	value := media["examples"].(map[string]any)["UserNotFound"].(map[string]any)["value"].(map[string]any)
-	assert.Equal[any](t, "first detail", value["detail"])
+	assert.Equal(t, "first detail", value["detail"])
 }
 
 // getUserError is a handler-specific error type: its docs come from the handler signature.
@@ -206,9 +208,9 @@ func TestErrorDocs_FromHandlerSignature(t *testing.T) {
 
 	responses := responsesOf(t, generateRaw(t, errorDocsRoute(typedErrorHandler, nil)))
 
-	assert.Equal[any](t, "user missing", responses["404"]["description"])
+	assert.Equal(t, "user missing", responses["404"]["description"])
 	assert.Equal(t, []string{"UserNotFound"}, exampleKeys(problemMedia(t, responses["404"])))
-	assert.Equal[any](t, "name taken", responses["409"]["description"])
+	assert.Equal(t, "name taken", responses["409"]["description"])
 }
 
 type valueError string
@@ -226,5 +228,5 @@ func TestErrorDocs_FromValueTypeSignature(t *testing.T) {
 	t.Parallel()
 
 	responses := responsesOf(t, generateRaw(t, errorDocsRoute(valueErrorHandler, nil)))
-	assert.Equal[any](t, "user deleted", responses["410"]["description"])
+	assert.Equal(t, "user deleted", responses["410"]["description"])
 }
