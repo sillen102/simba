@@ -136,6 +136,12 @@ jobs:
             fi
             x=$(git cliff --tag-pattern "$STABLE" --unreleased --bumped-version 2>/dev/null | tail -1 || true)
             [[ $x =~ $STABLE ]] || { echo "cannot compute version: '$x'" >&2; exit 1; }
+            # The module path has no /vN suffix, so a breaking change bumps the minor, never the major.
+            cur=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-*' --first-parent HEAD 2>/dev/null || true)
+            if [ -n "$cur" ] && [ "${x%%.*}" != "${cur%%.*}" ]; then
+              IFS=. read -r maj min _ <<<"${cur#v}"
+              x="v$maj.$((min + 1)).0"
+            fi
             git rev-parse -q --verify "refs/tags/$x" >/dev/null && { echo "$x already released" >&2; exit 1; }
             n=$(git tag -l "$x-dev.*" | wc -l)
             version="$x-dev.$((n + 1))"
