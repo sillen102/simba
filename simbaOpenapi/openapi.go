@@ -114,13 +114,15 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 
 	responses := errorResponses{}
 	// The failures Simba itself returns while reading a request, before the handler runs.
-	responses.addDefault(http.StatusBadRequest, "Request failed validation, or its body or Content-Type header is malformed",
-		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonValidation), Detail: "request validation failed"},
+	// RFC 9110: 400 when the request cannot be read, 422 when the body parses but its content is invalid.
+	responses.addDefault(http.StatusBadRequest, "Request body is malformed, or a parameter or the Content-Type header is invalid",
 		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonInvalidRequest), Detail: "invalid request body"},
+		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonValidation), Detail: "request validation failed"},
 		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonInvalidContentType), Detail: "invalid content type"},
 	)
-	responses.addDefault(http.StatusUnprocessableEntity, "Request body is valid JSON but does not match the expected shape: a value has the wrong type or format, or a field is unknown",
+	responses.addDefault(http.StatusUnprocessableEntity, "Request body is valid JSON but its content is invalid: a value has the wrong type or format, a field is unknown, or validation failed",
 		simbaErrors.ErrorDoc{Status: http.StatusUnprocessableEntity, Reason: string(simbaErrors.ReasonInvalidRequest), Detail: "invalid request body"},
+		simbaErrors.ErrorDoc{Status: http.StatusUnprocessableEntity, Reason: string(simbaErrors.ReasonValidation), Detail: "request validation failed"},
 	)
 
 	// Add security if authenticated route

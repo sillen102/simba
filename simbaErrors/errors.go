@@ -150,9 +150,9 @@ type ErrorResponse struct {
 	// Problem type: about:blank by default, or the configured base (see SetProblemTypeBase) followed by the reason
 	Type string `description:"Problem type: about:blank by default, or the configured base (see SetProblemTypeBase) followed by the reason" json:"type" example:"about:blank" required:"true"`
 	// HTTP status text, never per occurrence
-	Title string `description:"HTTP status text, never per occurrence" json:"title" example:"Bad Request" required:"true"`
+	Title string `description:"HTTP status text, never per occurrence" json:"title" example:"Unprocessable Entity" required:"true"`
 	// HTTP status code
-	Status int `description:"HTTP status code" json:"status" example:"400" required:"true"`
+	Status int `description:"HTTP status code" json:"status" example:"422" required:"true"`
 	// Human-readable explanation, safe to show to a client
 	Detail string `description:"Human-readable explanation, safe to show to a client" json:"detail" example:"request validation failed" required:"true"`
 	// Machine-readable, stable error code

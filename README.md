@@ -161,7 +161,7 @@ See [examples/patch](examples/patch/main.go).
 Every error Simba writes is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details object, served as `application/problem+json`:
 
 ```json
-{"type":"about:blank","title":"Bad Request","status":400,"detail":"request validation failed",
+{"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"request validation failed",
  "reason":"Validation","timestamp":"2026-11-28T10:15:00Z","traceId":"4bf92f35",
  "errors":[{"field":"email","detail":"must be a valid email address"}]}
 ```
@@ -192,6 +192,16 @@ How the members are chosen, first match wins (providers are found anywhere in th
 - `reason`: an `ErrorCodeProvider`, `(*SimbaError).WithReason`, else the status text without spaces (`BadRequest`, `InternalServerError`, ...).
 - `detail`: a `PublicMessageProvider` (a `*SimbaError` is one), else `an unexpected error occurred`.
 - `errors`: `DetailProvider.Details()` (`(*SimbaError).WithDetails`) when it is `[]simbaErrors.ValidationError`, `simbaErrors.ValidationErrors` or `[]simbaErrors.FieldError`. Other values are logged at debug level and dropped.
+
+### Request errors
+
+Before your handler runs, Simba rejects a bad request following [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-15.5):
+
+| Status | When |
+|--------|------|
+| 400    | The body is not valid JSON, a parameter cannot be parsed or fails validation, or the `Content-Type` header is malformed. |
+| 415    | The `Content-Type` header names a media type the handler does not accept. |
+| 422    | The body is valid JSON but its content is invalid: a value has the wrong type or format, a field is unknown (with `settings.WithAllowUnknownFields(false)`), or the body fails validation. |
 
 ### Typed handler errors
 

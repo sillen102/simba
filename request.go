@@ -94,8 +94,9 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 	}
 
 	if validationErrors := ValidateStruct(validationTarget); len(validationErrors) > 0 {
+		// RFC 9110: the body parsed, but its content is invalid.
 		return simbaErrors.NewSimbaError(
-			http.StatusBadRequest,
+			http.StatusUnprocessableEntity,
 			"request validation failed",
 			nil,
 		).WithReason(simbaErrors.ReasonValidation).WithDetails(validationErrors)

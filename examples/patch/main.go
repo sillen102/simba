@@ -67,7 +67,7 @@ func updateUser(ctx context.Context, req *simba.Request[UpdateUser, UserParams])
 //
 //	curl -X PATCH localhost:9999/users/1 -H 'Content-Type: application/json' -d '{"nickname":"jj"}'
 //	curl -X PATCH localhost:9999/users/1 -H 'Content-Type: application/json' -d '{"nickname":null}'
-//	curl -X PATCH localhost:9999/users/1 -H 'Content-Type: application/json' -d '{"name":null}' # 400
+//	curl -X PATCH localhost:9999/users/1 -H 'Content-Type: application/json' -d '{"name":null}' # 422
 func main() {
 	app := simba.Default()
 	app.Router.PATCH("/users/{id}", simba.Handle(updateUser))
