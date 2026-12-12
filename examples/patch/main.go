@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"sync"
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/simbaErrors"
@@ -30,15 +29,10 @@ type UserParams struct {
 	ID string `path:"id"`
 }
 
-var (
-	mu    sync.Mutex
-	users = map[string]User{"1": {ID: "1", Name: "Jane", Email: "jane@example.com"}}
-)
+// shortcut: in-memory map, not safe for concurrent requests; use a real store in production.
+var users = map[string]User{"1": {ID: "1", Name: "Jane", Email: "jane@example.com"}}
 
 func updateUser(ctx context.Context, req *simba.Request[UpdateUser, UserParams]) (*simba.Response[User], error) {
-	mu.Lock()
-	defer mu.Unlock()
-
 	user, ok := users[req.Params.ID]
 	if !ok {
 		return nil, simbaErrors.NewSimbaError(http.StatusNotFound, "user not found", nil).WithReason(simbaErrors.ReasonNotFound)
