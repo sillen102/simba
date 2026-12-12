@@ -325,3 +325,79 @@ func TestOptionalHandler(t *testing.T) {
 		assert.Equal(t, []simbaErrors.FieldError{{Field: "name", Detail: "expected string"}}, problem.Errors)
 	})
 }
+
+type optSchemaBody struct {
+	Name    simba.Optional[string]     `json:"name"`
+	Address simba.Optional[optAddress] `json:"address"`
+}
+
+func TestOptionalOpenAPISchema(t *testing.T) {
+	t.Parallel()
+
+	router := simba.Default().Router
+	router.PATCH("/opt", simba.Handle(func(_ context.Context, _ *simba.Request[optSchemaBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+		return &simba.Response[simba.NoBody]{}, nil
+	}))
+	assert.NoError(t, router.GenerateOpenAPIDocumentation(context.Background(), "Test", "1.0.0"))
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]jsonv1.RawMessage `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	assert.NoError(t, jsonv1.Unmarshal(w.Body.Bytes(), &doc))
+	props := doc.Components.Schemas["SimbaTestOptSchemaBody"].Properties
+
+	assert.Equal(t, `{"type":["string","null"]}`, string(props["name"]))
+	assert.Equal(t, `{"oneOf":[{"$ref":"#/components/schemas/SimbaTestOptAddress"},{"type":"null"}]}`, string(props["address"]))
+}
+
+func TestOptionalArrayDiveSkipsNull(t *testing.T) {
+	t.Parallel()
+
+	type body struct {
+		Emails [2]simba.Optional[string] `json:"emails" validate:"dive,email"`
+	}
+
+	assert.Equal(t, 0, len(simba.ValidateStruct(body{Emails: [2]simba.Optional[string]{simba.Null[string](), simba.Some("a@b.c")}})))
+	assert.Equal(t, 1, len(simba.ValidateStruct(body{Emails: [2]simba.Optional[string]{simba.Null[string](), simba.Some("nope")}})))
+}
+
+func TestOptionalMapKeysValidation(t *testing.T) {
+	t.Parallel()
+
+	type body struct {
+		Limits map[string]simba.Optional[int] `json:"limits" validate:"dive,keys,min=2,endkeys,max=10"`
+	}
+
+	tests := []struct {
+		name   string
+		limits map[string]simba.Optional[int]
+		want   []string // fields with errors
+	}{
+		{name: "valid key and value", limits: map[string]simba.Optional[int]{"ab": simba.Some(5)}},
+		{name: "null value is skipped", limits: map[string]simba.Optional[int]{"ab": simba.Null[int]()}},
+		{name: "value is validated", limits: map[string]simba.Optional[int]{"ab": simba.Some(11)}, want: []string{"limits[ab]"}},
+		{name: "key is validated even with a null value", limits: map[string]simba.Optional[int]{"a": simba.Null[int]()}, want: []string{"limits[a]"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			errs := simba.ValidateStruct(body{Limits: tt.limits})
+			fields := make([]string, len(errs))
+			for i, e := range errs {
+				fields[i] = e.Field
+			}
+			assert.Equal(t, len(tt.want), len(fields), "errors: %v", errs)
+			for i := range tt.want {
+				assert.Equal(t, tt.want[i], fields[i])
+			}
+		})
+	}
+}

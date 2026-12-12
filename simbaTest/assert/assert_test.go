@@ -2,6 +2,7 @@ package assert_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -569,4 +570,63 @@ func TestNotNil(t *testing.T) {
 // Helper function to check if a string contains another string
 func contains(s, substr string) bool {
 	return strings.Contains(s, substr)
+}
+
+// reported returns the message reported through mockT, formatted the way testing.T would.
+func (m *mockT) reported() string {
+	if len(m.errorArgs) == 0 {
+		return m.errorMsg
+	}
+	return fmt.Sprintf(m.errorMsg, m.errorArgs...)
+}
+
+// messageCase runs an assert helper against a mockT and checks the reported message ("" means pass).
+type messageCase struct {
+	name string
+	run  func(m *mockT) bool
+	want string
+}
+
+func runMessageCases(t *testing.T, cases []messageCase) {
+	t.Helper()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := &mockT{}
+			ok := tc.run(m)
+			if ok != (tc.want == "") || m.failed == ok {
+				t.Fatalf("returned %v, failed %v, want message %q", ok, m.failed, tc.want)
+			}
+			if got := m.reported(); !ok && got != tc.want {
+				t.Errorf("message = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAssertMessages(t *testing.T) {
+	t.Parallel()
+
+	err := errors.New("boom")
+	runMessageCases(t, []messageCase{
+		{"True default", func(m *mockT) bool { return assert.True(m, false) }, "Expected true, got false"},
+		{"True non-string msg", func(m *mockT) bool { return assert.True(m, false, 42) }, "Expected true, got false"},
+		{"True custom", func(m *mockT) bool { return assert.True(m, false, "code %d", 7) }, "code 7"},
+		{"False default", func(m *mockT) bool { return assert.False(m, true) }, "Expected false, got true"},
+		{"False custom", func(m *mockT) bool { return assert.False(m, true, "code %d", 7) }, "code 7"},
+		{"Nil default", func(m *mockT) bool { return assert.Nil(m, 1) }, "Expected nil, got non-nil value: 1"},
+		{"NotNil default", func(m *mockT) bool { return assert.NotNil(m, nil) }, "Expected non-nil value, got nil"},
+		{"Equal default", func(m *mockT) bool { return assert.Equal(m, 1, 2) }, "Expected: 1\nActual:   2"},
+		{"Equal single", func(m *mockT) bool { return assert.Equal(m, 1, 2, "100%") }, "100%\nExpected: 1\nActual:   2"},
+		{"Equal args", func(m *mockT) bool { return assert.Equal(m, 1, 2, "id %d", 3) }, "id 3\nExpected: 1\nActual:   2"},
+		{"NotEqual default", func(m *mockT) bool { return assert.NotEqual(m, 1, 1) }, "Expected values to not be equal:\n1"},
+		{"NotEqual single", func(m *mockT) bool { return assert.NotEqual(m, 1, 1, "100%") }, "100%\nExpected values to not be equal:\n1"},
+		{"NotEqual args", func(m *mockT) bool { return assert.NotEqual(m, 1, 1, "id %d", 3) }, "id 3\nExpected values to not be equal:\n1"},
+		{"NoError default", func(m *mockT) bool { return assert.NoError(m, err) }, "Expected nil error, got: boom"},
+		{"NoError single", func(m *mockT) bool { return assert.NoError(m, err, "100%") }, "100%\nExpected nil error, got: boom"},
+		{"NoError args", func(m *mockT) bool { return assert.NoError(m, err, "id %d", 3) }, "id 3\nExpected nil error, got: boom"},
+		{"NoError non-string msg", func(m *mockT) bool { return assert.NoError(m, err, 3) }, "Expected nil error, got: boom"},
+		{"Error default", func(m *mockT) bool { return assert.Error(m, nil) }, "Expected non-nil error, got: nil"},
+		{"Error single", func(m *mockT) bool { return assert.Error(m, nil, "100%") }, "100%\nExpected non-nil error, got: nil"},
+		{"Error args", func(m *mockT) bool { return assert.Error(m, nil, "id %d", 3) }, "id 3\nExpected non-nil error, got: nil"},
+	})
 }

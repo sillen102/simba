@@ -31,9 +31,10 @@ func TestTraceID(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Assert(t, w.Header().Get(simbaContext.TraceIDHeader) != "")
 
-		// Check if the request ID is a valid UUID
-		_, err := uuid.Parse(w.Header().Get(simbaContext.TraceIDHeader))
+		// Generated trace IDs are time-ordered UUIDv7
+		id, err := uuid.Parse(w.Header().Get(simbaContext.TraceIDHeader))
 		assert.NoError(t, err)
+		assert.Equal(t, uuid.Version(7), id.Version())
 	})
 
 	t.Run("accepts trace ID from header", func(t *testing.T) {

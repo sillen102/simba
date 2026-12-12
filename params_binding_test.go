@@ -2,6 +2,7 @@ package simba_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/sillen102/simba"
+	"github.com/sillen102/simba/simbaErrors"
 	"github.com/sillen102/simba/simbaTest/assert"
 )
 
@@ -144,6 +146,9 @@ func TestHandlePanicsOnInvalidTags(t *testing.T) {
 	type BadBody struct {
 		Age int `json:"age" default:"old"`
 	}
+	type BadTextBody struct {
+		ID CustomID `json:"id" default:"bad"`
+	}
 
 	tests := []struct {
 		name    string
@@ -177,6 +182,15 @@ func TestHandlePanicsOnInvalidTags(t *testing.T) {
 			},
 			message: `invalid default "old" on simba_test.BadBody.Age`,
 		},
+		{
+			name: "invalid text unmarshaler body default names the json field",
+			create: func() {
+				simba.Handle(func(ctx context.Context, req *simba.Request[BadTextBody, simba.NoParams]) (*simba.Response[simba.NoBody], error) {
+					return nil, nil
+				})
+			},
+			message: `invalid default "bad" on simba_test.BadTextBody.ID: invalid value bad for id`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -190,4 +204,35 @@ func TestHandlePanicsOnInvalidTags(t *testing.T) {
 			tt.create()
 		})
 	}
+}
+
+func TestParamsCookieErrorUsesCookieName(t *testing.T) {
+	t.Parallel()
+
+	type Params struct {
+		SessionID int `cookie:"session_id"`
+	}
+
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.AddCookie(&http.Cookie{Name: "session_id", Value: "abc"})
+
+	_, err := simba.ParseAndValidateParams[Params](r)
+	var simbaErr *simbaErrors.SimbaError
+	assert.True(t, errors.As(err, &simbaErr))
+	details := simbaErr.Details().([]simbaErrors.ValidationError)
+	assert.Equal(t, 1, len(details))
+	assert.Equal(t, "session_id", details[0].Field)
+}
+
+func TestParamsRepeatedQueryWithLaterCommas(t *testing.T) {
+	t.Parallel()
+
+	type Params struct {
+		Tags []string `query:"tags"`
+	}
+
+	r := httptest.NewRequest(http.MethodGet, "/?tags=a&tags=b,c", nil)
+	params, err := simba.ParseAndValidateParams[Params](r)
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"a", "b", "c"}, params.Tags)
 }

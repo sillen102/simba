@@ -1,9 +1,11 @@
 package simbaErrors_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -511,4 +513,97 @@ func TestProblemTypeBase(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		assert.Equal(t, "about:blank", simbaErrors.NewErrorResponse(req, http.StatusBadRequest, "Validation", "x").Type)
 	})
+}
+
+// outerStatusErr implements StatusCodeProvider and wraps another error.
+type outerStatusErr struct{ err error }
+
+func (e outerStatusErr) Error() string   { return "outer: " + e.err.Error() }
+func (e outerStatusErr) StatusCode() int { return http.StatusTeapot }
+func (e outerStatusErr) Unwrap() error   { return e.err }
+
+func TestWriteError_SimbaErrorStatusWinsOverOuterStatusProvider(t *testing.T) {
+	t.Parallel()
+
+	err := outerStatusErr{err: simbaErrors.NewSimbaError(http.StatusNotFound, "not found", nil)}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+
+	simbaErrors.WriteError(rec, req, err)
+
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func TestWriteError_LogsDroppedUnsupportedDetails(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		err     error
+		wantLog bool
+	}{
+		{"unsupported details", simbaErrors.NewSimbaError(http.StatusBadRequest, "bad", nil).WithDetails(map[string]int{"a": 1}), true},
+		{"supported details", simbaErrors.NewSimbaError(http.StatusBadRequest, "bad", nil).WithDetails([]simbaErrors.FieldError{{Field: "f", Detail: "d"}}), false},
+		{"no details", simbaErrors.NewSimbaError(http.StatusBadRequest, "bad", nil), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var buf strings.Builder
+			logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req = req.WithContext(context.WithValue(req.Context(), simbaContext.LoggerKey, logger))
+
+			simbaErrors.WriteError(httptest.NewRecorder(), req, tt.err)
+
+			assert.Equal(t, tt.wantLog, strings.Contains(buf.String(), "error details dropped from response body"))
+		})
+	}
+}
+
+// headerCountingWriter records WriteHeader calls and can fail body writes.
+type headerCountingWriter struct {
+	header   http.Header
+	statuses []int
+	failBody bool
+}
+
+func (w *headerCountingWriter) Header() http.Header { return w.header }
+func (w *headerCountingWriter) WriteHeader(s int)   { w.statuses = append(w.statuses, s) }
+func (w *headerCountingWriter) Write(b []byte) (int, error) {
+	if w.failBody {
+		return 0, errors.New("write failed")
+	}
+	return len(b), nil
+}
+
+func TestWriteError_FallsBackOnlyWhenBodyWriteFails(t *testing.T) {
+	t.Parallel()
+
+	for _, fail := range []bool{false, true} {
+		w := &headerCountingWriter{header: http.Header{}, failBody: fail}
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+
+		simbaErrors.WriteError(w, req, simbaErrors.NewSimbaError(http.StatusNotFound, "not found", nil))
+
+		want := []int{http.StatusNotFound}
+		if fail {
+			want = append(want, http.StatusInternalServerError)
+		}
+		assert.True(t, slices.Equal(want, w.statuses), "fail=%v statuses=%v", fail, w.statuses)
+	}
+}
+
+func TestWriteError_ReasonFromJoinedErrors(t *testing.T) {
+	t.Parallel()
+
+	err := errors.Join(errors.New("plain"), simbaErrors.NewSimbaError(http.StatusConflict, "taken", nil).WithReason("NameTaken"))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+
+	simbaErrors.WriteError(rec, req, err)
+
+	var body simbaErrors.ErrorResponse
+	assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "NameTaken", body.Reason)
 }

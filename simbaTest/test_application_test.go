@@ -45,3 +45,15 @@ func TestDefault(t *testing.T) {
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
 }
+
+func TestRunTestStopsServer(t *testing.T) {
+	app := simbaTest.New()
+
+	var url string
+	app.RunTest(func() { url = app.URL() })
+
+	if resp, err := http.Get(url); err == nil {
+		_ = resp.Body.Close()
+		t.Fatalf("expected server at %s to be closed after RunTest", url)
+	}
+}

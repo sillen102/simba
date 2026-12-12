@@ -110,3 +110,15 @@ func TestCopyDefault(t *testing.T) {
 		}
 	})
 }
+
+func TestContextCopier_WithValue(t *testing.T) {
+	t.Parallel()
+
+	type testKey string
+	src := context.WithValue(context.Background(), testKey("key"), "value")
+	dst := simbaContext.NewContextCopier(src).WithValue(testKey("key")).Build()
+
+	if got := dst.Value(testKey("key")); got != "value" {
+		t.Errorf("Value() = %v, want %q", got, "value")
+	}
+}

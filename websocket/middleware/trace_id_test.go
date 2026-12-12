@@ -35,6 +35,14 @@ func TestWebSocketTraceID(t *testing.T) {
 		assert.NoError(t, err, "traceID should be a valid UUID")
 	})
 
+	t.Run("generates time-ordered UUIDv7 trace IDs", func(t *testing.T) {
+		traceID := middleware.TraceID()(context.Background()).Value(simbaContext.TraceIDKey).(string)
+
+		id, err := uuid.Parse(traceID)
+		assert.NoError(t, err)
+		assert.Equal(t, uuid.Version(7), id.Version())
+	})
+
 	t.Run("generates different trace IDs on each invocation", func(t *testing.T) {
 		mw := middleware.TraceID()
 		ctx := context.Background()
