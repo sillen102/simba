@@ -456,7 +456,7 @@ type CustomID string
 
 // MarshalText implements the TextMarshaler interface
 func (c CustomID) MarshalText() ([]byte, error) {
-	return []byte(fmt.Sprintf("custom-%s", string(c))), nil
+	return fmt.Appendf(nil, "custom-%s", string(c)), nil
 }
 
 // UnmarshalText implements the TextUnmarshaler interface

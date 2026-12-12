@@ -5,6 +5,8 @@ go = "latest"
 golangci-lint = "2"
 gotestsum = "1"
 "go:go.uber.org/nilaway/cmd/nilaway" = "latest"
+"go:github.com/go-gremlins/gremlins/cmd/gremlins" = "latest"
+"go:github.com/padiazg/go-crap" = "latest"
 git-cliff = "latest"
 
 [env]
