@@ -14,6 +14,7 @@ import (
 
 type statusResponse struct {
 	defaultDescription string
+	defaultExamples    map[string]*simbaErrors.ErrorResponse
 	details            []string
 	examples           map[string]*simbaErrors.ErrorResponse
 }
@@ -24,15 +25,20 @@ type errorResponses map[int]*statusResponse
 func (e errorResponses) forStatus(status int) *statusResponse {
 	r, ok := e[status]
 	if !ok {
-		r = &statusResponse{defaultDescription: "", details: nil, examples: map[string]*simbaErrors.ErrorResponse{}}
+		r = &statusResponse{defaultDescription: "", defaultExamples: nil, details: nil, examples: map[string]*simbaErrors.ErrorResponse{}}
 		e[status] = r
 	}
 	return r
 }
 
-// addDefault documents a status that is replaced as soon as something declares it.
-func (e errorResponses) addDefault(status int, description string) {
-	e.forStatus(status).defaultDescription = description
+// addDefault documents a status that is replaced as soon as something declares it, with an example per doc.
+func (e errorResponses) addDefault(status int, description string, docs ...simbaErrors.ErrorDoc) {
+	r := e.forStatus(status)
+	r.defaultDescription = description
+	r.defaultExamples = make(map[string]*simbaErrors.ErrorResponse, len(docs))
+	for _, d := range docs {
+		r.defaultExamples[d.Reason] = d.Example()
+	}
 }
 
 // addDeclared documents a declared failure. An empty reason adds only the description.
@@ -56,9 +62,9 @@ func (e errorResponses) addTo(operationContext openapi.OperationContext) {
 		if !ok {
 			continue
 		}
-		description := r.defaultDescription
+		description, examples := r.defaultDescription, r.defaultExamples
 		if len(r.details) > 0 {
-			description = strings.Join(r.details, "; ")
+			description, examples = strings.Join(r.details, "; "), r.examples
 		}
 		operationContext.AddRespStructure((*simbaErrors.ErrorResponse)(nil), func(cu *openapi.ContentUnit) {
 			cu.ContentType = simbaErrors.ProblemContentType
@@ -66,15 +72,15 @@ func (e errorResponses) addTo(operationContext openapi.OperationContext) {
 			cu.Description = description
 			cu.Customize = func(cor openapi.ContentOrReference) {
 				ror, ok := cor.(*openapi31.ResponseOrReference)
-				if !ok || ror.Response == nil || len(r.examples) == 0 {
+				if !ok || ror.Response == nil || len(examples) == 0 {
 					return
 				}
 				media, ok := ror.Response.Content[simbaErrors.ProblemContentType]
 				if !ok {
 					return
 				}
-				media.Examples = make(map[string]openapi31.ExampleOrReference, len(r.examples))
-				for reason, example := range r.examples {
+				media.Examples = make(map[string]openapi31.ExampleOrReference, len(examples))
+				for reason, example := range examples {
 					var value any = example
 					media.Examples[reason] = openapi31.ExampleOrReference{Example: &openapi31.Example{Value: &value}}
 				}

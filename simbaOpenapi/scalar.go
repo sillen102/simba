@@ -24,7 +24,8 @@ func ScalarDocsHandler(params DocsParams) http.HandlerFunc {
 				  id="api-reference"
 				  type="%s"
 				  data-url="%s"
-				  data-proxy-url="https://proxy.scalar.com"></script>
+				  data-proxy-url="https://proxy.scalar.com"
+				  data-configuration='{"telemetry":false,"agent":{"disabled":true},"showDeveloperTools":"never"}'></script>
 				<script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
 			  </body>
 			</html>`, params.ServiceName, params.OpenAPIFileType, params.OpenAPIPath,
