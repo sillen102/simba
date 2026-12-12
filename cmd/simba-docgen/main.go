@@ -52,37 +52,51 @@ type goPackage struct {
 }
 
 func main() {
-	output := flag.String("o", "simba_docs_gen.go", "name of the generated file in each package")
-	check := flag.Bool("check", false, "do not write files; exit with status 1 if any are out of date")
-	flag.Usage = func() {
-		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "usage: simba-docgen [flags] [packages]\n\n")
-		flag.PrintDefaults()
-	}
-	flag.Parse()
+	os.Exit(run(os.Args[1:], os.Stderr))
+}
 
-	patterns := flag.Args()
+// run executes the command with the given arguments and returns the exit status.
+func run(args []string, stderr io.Writer) int {
+	flags := flag.NewFlagSet("simba-docgen", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	output := flags.String("o", "simba_docs_gen.go", "name of the generated file in each package")
+	check := flags.Bool("check", false, "do not write files; exit with status 1 if any are out of date")
+	flags.Usage = func() {
+		_, _ = fmt.Fprintf(flags.Output(), "usage: simba-docgen [flags] [packages]\n\n")
+		flags.PrintDefaults()
+	}
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+
+	patterns := flags.Args()
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
 
-	stale, err := run(patterns, *output, *check)
+	stale, err := generate(patterns, *output, *check)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "simba-docgen:", err)
-		os.Exit(2)
+		_, _ = fmt.Fprintln(stderr, "simba-docgen:", err)
+		return 2
 	}
 
 	if *check && len(stale) > 0 {
 		for _, f := range stale {
-			fmt.Fprintln(os.Stderr, "simba-docgen: out of date:", f)
+			_, _ = fmt.Fprintln(stderr, "simba-docgen: out of date:", f)
 		}
-		fmt.Fprintln(os.Stderr, "simba-docgen: run simba-docgen to update")
-		os.Exit(1)
+		_, _ = fmt.Fprintln(stderr, "simba-docgen: run simba-docgen to update")
+		return 1
 	}
+
+	return 0
 }
 
-// run generates the documentation file for every package matching patterns and
+// generate writes the documentation file for every package matching patterns and
 // returns the files that were (or, in check mode, would be) changed.
-func run(patterns []string, output string, check bool) ([]string, error) {
+func generate(patterns []string, output string, check bool) ([]string, error) {
 	pkgs, err := listPackages(patterns)
 	if err != nil {
 		return nil, err

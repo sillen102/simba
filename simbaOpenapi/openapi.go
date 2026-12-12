@@ -332,24 +332,17 @@ func (g *OpenAPIGenerator) parseFile(fileName string) (*ast.File, error) {
 
 // extractPackagePath gets the package path from a full function name.
 func (g *OpenAPIGenerator) extractPackagePath(fullName string) string {
+	// Pointer receiver methods are named pkg.(*Type).Method: the package path ends before ".(".
+	if idx := strings.Index(fullName, ".("); idx != -1 {
+		return fullName[:idx]
+	}
+
+	// For regular functions, package path is everything before the last dot
 	lastDot := strings.LastIndex(fullName, ".")
 	if lastDot == -1 {
 		return ""
 	}
-
-	// For receiver methods, we need to find the second-to-last dot
-	// or the dot before the opening parenthesis
-	if idx := strings.Index(fullName, "("); idx != -1 && idx < lastDot {
-		return fullName[:idx-1] // -1 to remove the dot
-	}
-
-	// For regular functions, package path is everything before the last dot
-	parts := strings.Split(fullName, ".")
-	if len(parts) < 2 {
-		return ""
-	}
-
-	return strings.Join(parts[:len(parts)-1], ".")
+	return fullName[:lastDot]
 }
 
 // findPackageDir converts a Go import path to a filesystem path.
@@ -366,7 +359,7 @@ func (g *OpenAPIGenerator) findPackageDir(ctx context.Context, importPath string
 	// Try to use Go modules
 	cmd := exec.CommandContext(ctx, "go", "list", "-f", "{{.Dir}}", importPath)
 	output, err := cmd.Output()
-	if err == nil && len(output) > 0 {
+	if err == nil {
 		return strings.TrimSpace(string(output))
 	}
 
@@ -399,19 +392,10 @@ func (g *OpenAPIGenerator) getSimpleMethodName(fullName string) string {
 
 // getPackageName extracts the package name for a handler function given its full name.
 func (g *OpenAPIGenerator) getPackageName(fullName string) string {
-	// Split the full path into parts
+	// The last path element holds package.function; the package name is what precedes the first dot.
 	parts := strings.Split(fullName, "/")
-	// Get the last part which contains package.function
-	if len(parts) == 0 {
-		return ""
-	}
-	lastPart := parts[len(parts)-1]
-	// Split package.function and take the package name
-	pkgAndFunc := strings.Split(lastPart, ".")
-	if len(pkgAndFunc) > 1 {
-		return pkgAndFunc[0]
-	}
-	return lastPart
+	pkg, _, _ := strings.Cut(parts[len(parts)-1], ".")
+	return pkg
 }
 
 // camelToSpaced converts a camel case string to a spaced string.

@@ -245,10 +245,9 @@ func FindStatus(fd *ast.FuncDecl) int {
 // must be "main", matching the name the Go runtime reports.
 func Key(importPath, recv, name string) string {
 	// The runtime escapes dots in the last path element (e.g. gopkg.in/yaml%2ev3).
-	prefix, last := "", importPath
-	if i := strings.LastIndex(importPath, "/"); i >= 0 {
-		prefix, last = importPath[:i+1], importPath[i+1:]
-	}
+	// Without a slash LastIndex is -1, so prefix is empty and last is the whole path.
+	i := strings.LastIndex(importPath, "/")
+	prefix, last := importPath[:i+1], importPath[i+1:]
 	key := prefix + strings.ReplaceAll(last, ".", "%2e") + "."
 	if recv != "" {
 		key += recv + "."

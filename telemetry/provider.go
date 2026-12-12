@@ -71,7 +71,7 @@ func NewProvider(ctx context.Context, cfg *config.TelemetryConfig) (*Provider, e
 		// Create meter provider with periodic reader
 		reader := sdkmetric.NewPeriodicReader(
 			metricExporter,
-			sdkmetric.WithInterval(time.Duration(cfg.Metrics.ExportInterval)*time.Second),
+			sdkmetric.WithInterval(exportInterval(&cfg.Metrics)),
 		)
 
 		provider.meterProvider = sdkmetric.NewMeterProvider(
@@ -139,4 +139,9 @@ func (p *Provider) Meter(name string) metric.Meter {
 		return otel.Meter(name)
 	}
 	return p.meterProvider.Meter(name)
+}
+
+// exportInterval converts the configured export interval in seconds to a duration.
+func exportInterval(cfg *config.MetricsConfig) time.Duration {
+	return time.Duration(cfg.ExportInterval) * time.Second
 }

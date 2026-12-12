@@ -33,9 +33,7 @@ func ParseAndValidateParams[Params any](r *http.Request) (Params, error) {
 	validationErrors := paramPlanFor(t).bind(r, reflect.ValueOf(&instance).Elem())
 
 	if len(validationErrors) == 0 {
-		if valErrs := ValidateStruct(instance); len(valErrs) > 0 {
-			validationErrors = append(validationErrors, valErrs...)
-		}
+		validationErrors = ValidateStruct(instance)
 	}
 
 	if len(validationErrors) > 0 {
