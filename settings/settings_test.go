@@ -239,6 +239,33 @@ func TestWithDocsUIPath(t *testing.T) {
 	assert.Equal(t, "/api-docs", s.DocsUIPath)
 }
 
+func TestLoadDocsUIDefault(t *testing.T) {
+	t.Parallel()
+	s, err := settings.Load()
+	assert.NoError(t, err)
+	assert.Equal(t, settings.Scalar, s.DocsUI)
+}
+
+func TestLoadDocsUIFromEnvironment(t *testing.T) {
+	t.Parallel()
+	s, err := settings.Load(settings.WithEnvGetter(mockEnvGetter("SIMBA_DOCS_UI", "SwaggerUI")))
+	assert.NoError(t, err)
+	assert.Equal(t, settings.SwaggerUI, s.DocsUI)
+}
+
+func TestWithDocsUI(t *testing.T) {
+	t.Parallel()
+	s, err := settings.Load(settings.WithDocsUI(settings.SwaggerUI))
+	assert.NoError(t, err)
+	assert.Equal(t, settings.SwaggerUI, s.DocsUI)
+}
+
+func TestLoadInvalidDocsUI(t *testing.T) {
+	t.Parallel()
+	_, err := settings.Load(settings.WithDocsUI("Redoc"))
+	assert.Error(t, err)
+}
+
 func TestNilLogger(t *testing.T) {
 	t.Parallel()
 	s, err := settings.Load(settings.WithLogger(nil))

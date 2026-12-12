@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -90,6 +91,9 @@ type Docs struct {
 
 	// DocsUIPath is the path to the API documentation
 	DocsUIPath string `yaml:"docs-path" env:"SIMBA_DOCS_UI_PATH" default:"/docs"`
+
+	// DocsUI is the UI that renders the API documentation
+	DocsUI DocsUI `yaml:"docs-ui" env:"SIMBA_DOCS_UI" default:"Scalar"`
 
 	// ServiceName is the name of the service
 	ServiceName string
@@ -240,6 +244,13 @@ func WithDocsUIPath(path string) Option {
 	}
 }
 
+// WithDocsUI sets the UI that renders the API documentation.
+func WithDocsUI(ui DocsUI) Option {
+	return func(s *Simba) {
+		s.DocsUI = ui
+	}
+}
+
 // WithLogger sets the logger.
 func WithLogger(logger *slog.Logger) Option {
 	return func(s *Simba) {
@@ -282,6 +293,10 @@ func Load(opts ...Option) (*Simba, error) {
 		opt(work)
 	}
 
+	if work.DocsUI != Scalar && work.DocsUI != SwaggerUI {
+		return nil, fmt.Errorf("invalid docs UI %q: must be %q or %q", work.DocsUI, Scalar, SwaggerUI)
+	}
+
 	logger := work.Logger
 	if logger == nil {
 		logger = slog.Default()
@@ -319,3 +334,13 @@ const (
 func (m TraceIDMode) String() string {
 	return string(m)
 }
+
+// DocsUI selects the UI that renders the API documentation.
+type DocsUI string
+
+const (
+	// Scalar renders the documentation with the Scalar API Reference.
+	Scalar DocsUI = "Scalar"
+	// SwaggerUI renders the documentation with Swagger UI.
+	SwaggerUI DocsUI = "SwaggerUI"
+)

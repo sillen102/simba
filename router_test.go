@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/sillen102/simba"
+	"github.com/sillen102/simba/settings"
 	"github.com/sillen102/simba/simbaTest/assert"
 )
 
@@ -640,4 +641,39 @@ func TestRouter_NoBodyResponseDocumentedAs204(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, `"204"`, w.Body.String())
+}
+
+func TestRouter_DocsUI(t *testing.T) {
+	t.Parallel()
+
+	for ui, marker := range map[settings.DocsUI]string{
+		settings.Scalar:    "@scalar/api-reference",
+		settings.SwaggerUI: "SwaggerUIBundle",
+	} {
+		t.Run(string(ui), func(t *testing.T) {
+			t.Parallel()
+			router := simba.Default(settings.WithDocsUI(ui)).Router
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs", nil))
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.True(t, strings.Contains(w.Body.String(), marker))
+			assert.True(t, strings.Contains(w.Body.String(), "/openapi.json"))
+		})
+	}
+}
+
+func TestRouter_DocsUIDisabledKeepsOpenAPISpec(t *testing.T) {
+	t.Parallel()
+	router := simba.Default(settings.WithMountDocsUIEndpoint(false)).Router
+	assert.NoError(t, router.GenerateOpenAPIDocumentation(context.Background(), "Test", "1.0.0"))
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
+
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	assert.Equal(t, http.StatusOK, w.Code)
 }
