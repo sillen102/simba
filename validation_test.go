@@ -92,3 +92,37 @@ func TestValidateStruct_ReportsPathWithoutRoot(t *testing.T) {
 	assert.Equal(t, "address.zip", errors[0].Field)
 	assert.Equal(t, "roles[1]", errors[1].Field)
 }
+
+// Not parallel: registering on the validator is not safe while other tests validate.
+func TestValidateStruct_KeepsUserMapRules(t *testing.T) {
+	type mapRulesRequest struct {
+		Name string `json:"name"`
+	}
+	simba.Validator().RegisterStructValidationMapRules(map[string]string{"Name": "required"}, mapRulesRequest{})
+
+	errs := simba.ValidateStruct(mapRulesRequest{})
+	assert.Equal(t, 1, len(errs))
+	assert.Equal(t, "name", errs[0].Field)
+}
+
+// Not parallel: registering on the validator is not safe while other tests validate.
+func TestValidateStruct_OptionalWithDiveAliasBeforeKeys(t *testing.T) {
+	simba.Validator().RegisterAlias("simbadive", "dive")
+	type aliasRequest struct {
+		Counts simba.Optional[map[string]int] `json:"counts" validate:"simbadive,keys,min=2,endkeys"`
+	}
+
+	assert.Nil(t, simba.ValidateStruct(aliasRequest{}))
+	assert.Nil(t, simba.ValidateStruct(aliasRequest{Counts: simba.Some(map[string]int{"ab": 1})}))
+	assert.Equal(t, 1, len(simba.ValidateStruct(aliasRequest{Counts: simba.Some(map[string]int{"a": 1})})))
+}
+
+func TestValidateStruct_DiveIntoOptionalWithoutTagsSkipsValue(t *testing.T) {
+	t.Parallel()
+
+	type diveRequest struct {
+		Values simba.Optional[[]simba.Optional[any]] `json:"values" validate:"dive"`
+	}
+
+	assert.Nil(t, simba.ValidateStruct(diveRequest{Values: simba.Some([]simba.Optional[any]{simba.Some[any](nil)})}))
+}

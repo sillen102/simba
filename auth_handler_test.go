@@ -183,3 +183,16 @@ func TestSessionCookieAuthHandler(t *testing.T) {
 		})
 	}
 }
+
+func TestHandlerAuthAccessors(t *testing.T) {
+	t.Parallel()
+
+	withAuth := simba.HandleWithAuth(simbaTest.BasicAuthHandler, simbaTest.BasicAuthAuthenticationHandler)
+	assert.True(t, withAuth.GetAuthHandler() != nil)
+	_, isUser := withAuth.GetAuthModel().(*simbaTest.User)
+	assert.True(t, isUser)
+
+	noAuth := simba.Handle(simbaTest.TagsHandler)
+	assert.True(t, noAuth.GetAuthHandler() == nil)
+	assert.True(t, noAuth.GetAuthModel() == nil)
+}

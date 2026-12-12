@@ -739,3 +739,65 @@ func TestNotEmpty(t *testing.T) {
 		}
 	})
 }
+
+func TestCollectionMessages(t *testing.T) {
+	t.Parallel()
+
+	runMessageCases(t, []messageCase{
+		{"ContainsOnly single msg", func(m *mockT) bool { return assert.ContainsOnly(m, []int{1}, []int{2}, "100%") },
+			"100%\nSlices differ at index 0\nExpected: []int{1}\nActual:   []int{2}"},
+		{"ContainsOnly args", func(m *mockT) bool { return assert.ContainsOnly(m, []int{1}, []int{2}, "id %d", 3) },
+			"id 3\nSlices differ at index 0\nExpected: []int{1}\nActual:   []int{2}"},
+
+		{"Contains nil", func(m *mockT) bool { return assert.Contains(m, 1, nil) }, "Cannot check if nil contains '1'"},
+		{"Contains nil custom", func(m *mockT) bool { return assert.Contains(m, 1, nil, "id %d", 3) },
+			"id 3 (Cannot check if nil contains '1')"},
+		{"Contains substring custom", func(m *mockT) bool { return assert.Contains(m, "x", "abc", "id %d", 3) },
+			"id 3 (Expected 'abc' to contain 'x')"},
+		{"Contains string array all", func(m *mockT) bool { return assert.Contains(m, [2]string{"a", "c"}, "abc") }, ""},
+		{"Contains string array missing", func(m *mockT) bool { return assert.Contains(m, [2]string{"a", "x"}, "abc") },
+			"Expected 'abc' to contain elements [a x], missing [x]"},
+		{"Contains string slice missing custom", func(m *mockT) bool { return assert.Contains(m, []string{"x", "y"}, "abc", "id %d", 3) },
+			"id 3 (Expected 'abc' to contain elements [x y], missing [x y])"},
+		{"Contains string slice non-string", func(m *mockT) bool { return assert.Contains(m, []any{"a", 1}, "abc") },
+			"For string contains check, slice elements must be strings"},
+		{"Contains string bad item", func(m *mockT) bool { return assert.Contains(m, 1, "abc") },
+			"For string contains check, item must be a string or slice of strings"},
+		{"Contains element found", func(m *mockT) bool { return assert.Contains(m, 3, []int{1, 2, 3}) }, ""},
+		{"Contains element missing custom", func(m *mockT) bool { return assert.Contains(m, 4, []int{1, 2}, "id %d", 3) },
+			"id 3 (Expected [1 2] to contain '4')"},
+		{"Contains empty seq in empty", func(m *mockT) bool { return assert.Contains(m, []int{}, []int{}) }, ""},
+		{"Contains equal-length seq", func(m *mockT) bool { return assert.Contains(m, []int{1, 2}, [2]int{1, 2}) }, ""},
+		{"Contains seq at end", func(m *mockT) bool { return assert.Contains(m, []int{2, 3}, []int{1, 2, 3}) }, ""},
+		{"Contains seq too long", func(m *mockT) bool { return assert.Contains(m, []int{1, 2, 3}, []int{1, 2}, "id %d", 3) },
+			"id 3 (Expected [1 2] to contain [1 2 3], but collection is shorter)"},
+		{"Contains seq missing", func(m *mockT) bool { return assert.Contains(m, []int{2, 1}, []int{1, 2, 3}, "id %d", 3) },
+			"id 3 (Expected [1 2 3] to contain sequence [2 1])"},
+		{"Contains bad type", func(m *mockT) bool { return assert.Contains(m, 1, 5) }, "Cannot check contains on type int"},
+
+		{"AnyOf nil", func(m *mockT) bool { return assert.ContainsAnyOf(m, []int{1}, nil) },
+			"Cannot check if nil contains any elements from '[1]'"},
+		{"AnyOf nil custom", func(m *mockT) bool { return assert.ContainsAnyOf(m, []int{1}, nil, "id %d", 3) },
+			"id 3 (Cannot check if nil contains any elements from '[1]')"},
+		{"AnyOf substrings found", func(m *mockT) bool { return assert.ContainsAnyOf(m, [2]string{"x", "b"}, "abc") }, ""},
+		{"AnyOf substrings missing custom", func(m *mockT) bool { return assert.ContainsAnyOf(m, []string{"x", "y"}, "abc", "id %d", 3) },
+			"id 3 (Expected string 'abc' to contain at least one element from [x y])"},
+		{"AnyOf mixed vs string", func(m *mockT) bool { return assert.ContainsAnyOf(m, []any{1, "a"}, "abc") },
+			"Expected value abc to equal at least one element from [1 a]"},
+		{"AnyOf mixed equals string", func(m *mockT) bool { return assert.ContainsAnyOf(m, []any{1, "abc"}, "abc") }, ""},
+		{"AnyOf value found", func(m *mockT) bool { return assert.ContainsAnyOf(m, []int{1, 2}, 2) }, ""},
+		{"AnyOf value missing custom", func(m *mockT) bool { return assert.ContainsAnyOf(m, []int{1, 2}, 3, "id %d", 3) },
+			"id 3 (Expected value 3 to equal at least one element from [1 2])"},
+		{"AnyOf chars found in array", func(m *mockT) bool { return assert.ContainsAnyOf(m, "ab", [2]string{"xa", "b"}) }, ""},
+		{"AnyOf chars found in last", func(m *mockT) bool { return assert.ContainsAnyOf(m, "c", []string{"a", "b", "c"}) }, ""},
+		{"AnyOf chars missing custom", func(m *mockT) bool { return assert.ContainsAnyOf(m, "abz", []string{"a", "b"}, "id %d", 3) },
+			"id 3 (Expected slice to contain all characters from 'abz', missing: z)"},
+		{"AnyOf string vs mixed slice", func(m *mockT) bool { return assert.ContainsAnyOf(m, "ab", []any{"a", 1}) },
+			"Expected [a 1] to contain 'ab'"},
+		{"AnyOf string vs mixed slice found", func(m *mockT) bool { return assert.ContainsAnyOf(m, "ab", []any{1, "ab"}) }, ""},
+
+		{"NotEmpty custom", func(m *mockT) bool { return assert.NotEmpty(m, "", "id %d", 3) }, "id 3 (Got: empty string)"},
+		{"NotEmpty non-string msg", func(m *mockT) bool { return assert.NotEmpty(m, "", 3) },
+			"Expected non-empty value, got: empty string"},
+	})
+}

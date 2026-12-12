@@ -278,7 +278,7 @@ func TestWithLogger(t *testing.T) {
 	customLogger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	s, err := settings.Load(settings.WithLogger(customLogger))
 	assert.NoError(t, err)
-	assert.NotNil(t, s.Logger)
+	assert.True(t, s.Logger == customLogger)
 }
 
 func TestLoadWithOptions(t *testing.T) {

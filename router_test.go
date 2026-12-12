@@ -1,8 +1,12 @@
 package simba_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +14,7 @@ import (
 
 	"github.com/sillen102/simba"
 	"github.com/sillen102/simba/settings"
+	"github.com/sillen102/simba/simbaContext"
 	"github.com/sillen102/simba/simbaTest/assert"
 )
 
@@ -375,7 +380,10 @@ func TestRouter_Extend(t *testing.T) {
 		router.ServeHTTP(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Equal(t, `{"middleware1":"true","middleware2":"true"}`, strings.Trim(w.Body.String(), "\n"))
+		// Map key order in the JSON body is not deterministic, so compare decoded values.
+		var body map[string]string
+		assert.Nil(t, json.Unmarshal(w.Body.Bytes(), &body))
+		assert.Equal(t, map[string]string{"middleware1": "true", "middleware2": "true"}, body)
 	})
 }
 
@@ -677,4 +685,41 @@ func TestRouter_DocsUIDisabledKeepsOpenAPISpec(t *testing.T) {
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	assert.Equal(t, http.StatusOK, w.Code)
+}
+
+// trackingBody records that it was closed and returns err from Close.
+type trackingBody struct {
+	io.Reader
+	err    error
+	closed bool
+}
+
+func (b *trackingBody) Close() error {
+	b.closed = true
+	return b.err
+}
+
+func TestRouter_ClosesRequestBody(t *testing.T) {
+	t.Parallel()
+
+	for name, closeErr := range map[string]error{"close succeeds": nil, "close fails": errors.New("boom")} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			router := simba.New().Router
+			router.HandleHTTP(http.MethodPost, "/raw", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusNoContent)
+			}))
+
+			var logs bytes.Buffer
+			ctx := context.WithValue(context.Background(), simbaContext.LoggerKey, slog.New(slog.NewTextHandler(&logs, nil)))
+			body := &trackingBody{Reader: strings.NewReader("x"), err: closeErr}
+			req := httptest.NewRequest(http.MethodPost, "/raw", nil).WithContext(ctx)
+			req.Body = body
+
+			router.ServeHTTP(httptest.NewRecorder(), req)
+
+			assert.True(t, body.closed)
+			assert.Equal(t, closeErr != nil, strings.Contains(logs.String(), "error closing Request body"))
+		})
+	}
 }

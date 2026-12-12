@@ -20,9 +20,10 @@ func TestWithExistingOrNewTraceID(t *testing.T) {
 		assert.Assert(t, ok)
 		assert.Assert(t, traceID != "")
 
-		// Check if the trace ID is a valid UUID
-		_, err := uuid.Parse(traceID)
+		// Generated trace IDs are time-ordered UUIDv7
+		id, err := uuid.Parse(traceID)
 		assert.NoError(t, err)
+		assert.Equal(t, uuid.Version(7), id.Version())
 	})
 
 	t.Run("generates new trace ID if existing is empty", func(t *testing.T) {
@@ -33,9 +34,10 @@ func TestWithExistingOrNewTraceID(t *testing.T) {
 		assert.Assert(t, ok)
 		assert.Assert(t, traceID != "")
 
-		// Check if the trace ID is a valid UUID
-		_, err := uuid.Parse(traceID)
+		// Generated trace IDs are time-ordered UUIDv7
+		id, err := uuid.Parse(traceID)
 		assert.NoError(t, err)
+		assert.Equal(t, uuid.Version(7), id.Version())
 	})
 
 	t.Run("reuses existing trace ID", func(t *testing.T) {
