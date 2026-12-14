@@ -116,12 +116,11 @@ func (g *OpenAPIGenerator) generateRouteDocumentation(ctx context.Context, refle
 	// The failures Simba itself returns while reading a request, before the handler runs.
 	// RFC 9110: 400 when the request cannot be read, 415 when its media type is not accepted,
 	// 422 when the body parses but its content is invalid.
-	responses.addDefault(http.StatusBadRequest, "Request body is malformed, or a parameter or the Content-Type header is invalid",
+	responses.addDefault(http.StatusBadRequest, "Request body is malformed, or a parameter is invalid",
 		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonInvalidRequest), Detail: "invalid request body"},
 		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonValidation), Detail: "request validation failed"},
-		simbaErrors.ErrorDoc{Status: http.StatusBadRequest, Reason: string(simbaErrors.ReasonInvalidContentType), Detail: "invalid content type"},
 	)
-	responses.addDefault(http.StatusUnsupportedMediaType, "Content-Type header is missing or names a media type the endpoint does not accept",
+	responses.addDefault(http.StatusUnsupportedMediaType, "Content-Type header is missing, malformed, or names a media type the endpoint does not accept",
 		simbaErrors.ErrorDoc{Status: http.StatusUnsupportedMediaType, Reason: string(simbaErrors.ReasonInvalidContentType), Detail: "invalid content type"},
 	)
 	responses.addDefault(http.StatusUnprocessableEntity, "Request body is valid JSON but its content is invalid: a value has the wrong type or format, a field is unknown, or validation failed",

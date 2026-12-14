@@ -64,7 +64,6 @@ func handleJsonBody[RequestBody any](r *http.Request, req *RequestBody) error {
 	mediaType, _, err := mime.ParseMediaType(contentType)
 	switch {
 	case contentType != "" && err != nil:
-		// The header itself is malformed: a client error in the request, not an unsupported media type.
 		return malformedContentType("invalid media type", err)
 	case err != nil || mediaType != "application/json":
 		return simbaErrors.ErrInvalidContentType.
@@ -231,10 +230,10 @@ func jsonTypeName(t reflect.Type) string {
 	}
 }
 
-// malformedContentType is a 400 for a Content-Type header that cannot be parsed. A well-formed header naming
-// the wrong media type is a 415 instead (see [simbaErrors.ErrInvalidContentType]).
+// malformedContentType is a 415 for a Content-Type header that cannot be parsed, like
+// [simbaErrors.ErrInvalidContentType], but keeps the parse error and says what is wrong with the header.
 func malformedContentType(detail string, err error) *simbaErrors.SimbaError {
-	return simbaErrors.NewSimbaError(http.StatusBadRequest, "invalid content type", err).
+	return simbaErrors.NewSimbaError(http.StatusUnsupportedMediaType, "invalid content type", err).
 		WithReason(simbaErrors.ReasonInvalidContentType).
 		WithDetails([]simbaErrors.FieldError{{Field: "Content-Type", Detail: detail}})
 }

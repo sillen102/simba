@@ -71,3 +71,9 @@ depends = [
     "//websocket:update-deps",
 ]
 run = "go get -u ./..."
+
+[tasks.clean-caches]
+description = "Wipe Go build + test cache"
+run = '''
+go clean -cache -testcache
+'''

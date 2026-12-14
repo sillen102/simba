@@ -173,8 +173,8 @@ func TestMultipartHandlerErrors(t *testing.T) {
 				_ = writer.Close()
 				return body
 			},
-			expectedStatus: http.StatusBadRequest,
-			expectedError:  "Bad Request",
+			expectedStatus: http.StatusUnsupportedMediaType,
+			expectedError:  "Unsupported Media Type",
 			expectedMsg:    "invalid content type",
 		},
 	}

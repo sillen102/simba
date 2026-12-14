@@ -199,8 +199,8 @@ Before your handler runs, Simba rejects a bad request following [RFC 9110](https
 
 | Status | When |
 |--------|------|
-| 400    | The body is not valid JSON, a parameter cannot be parsed or fails validation, or the `Content-Type` header is malformed. |
-| 415    | The `Content-Type` header names a media type the handler does not accept. |
+| 400    | The body is not valid JSON, or a parameter cannot be parsed or fails validation. |
+| 415    | The `Content-Type` header is missing, malformed, or names a media type the handler does not accept. |
 | 422    | The body is valid JSON but its content is invalid: a value has the wrong type or format, a field is unknown (with `settings.WithAllowUnknownFields(false)`), or the body fails validation. |
 
 ### Typed handler errors
@@ -266,7 +266,7 @@ In the spec, each documented status gets one response whose description joins th
 | Case | Status | `reason` |
 |------|--------|----------|
 | Missing or wrong media type | 415 | `InvalidContentType` |
-| Malformed `Content-Type` header | 400 | `InvalidContentType` |
+| Malformed `Content-Type` header | 415 | `InvalidContentType` |
 | Malformed body (invalid, empty or truncated JSON; unreadable multipart) | 400 | `InvalidRequest` |
 | Body that does not fit the model (wrong type, unknown field) | 422 | `InvalidRequest` |
 | Request/parameter validation | 400 | `Validation` |
