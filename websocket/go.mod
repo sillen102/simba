@@ -5,7 +5,7 @@ go 1.27
 replace github.com/sillen102/simba => ../
 
 require (
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/google/uuid v1.6.0
 	github.com/sillen102/simba v0.29.5
 	github.com/stretchr/testify v1.12.1
