@@ -83,13 +83,13 @@ jobs:
 
       - name: Run golangci-lint for simba
         if: ${{ matrix.module == 'simba' }}
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           working-directory: ./
 
       - name: Run golangci-lint for ${{ matrix.module }}
         if: ${{ matrix.module != 'simba' }}
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           working-directory: ./${{ matrix.module }}
 
